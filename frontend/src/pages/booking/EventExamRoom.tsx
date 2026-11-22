@@ -1287,7 +1287,7 @@ export default function EventExamRoom() {
                               <span className="inline-block text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200 mb-1">
                                 🔀 Chọn {groupQuestions.length} đáp án (Không phân biệt thứ tự)
                               </span>
-                              <div className="text-xs md:text-sm font-bold text-slate-900 leading-relaxed">
+                              <div className="text-xs md:text-sm font-bold text-slate-900 leading-relaxed whitespace-pre-line">
                                 {parsedQ.prompt || `Câu ${groupQuestions[0].questionNumber}–${groupQuestions[groupQuestions.length - 1].questionNumber}: Chọn ${groupQuestions.length} đáp án đúng`}
                               </div>
                             </div>
@@ -1408,7 +1408,7 @@ export default function EventExamRoom() {
                         <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center text-xs font-black shrink-0 mt-0.5">
                           {q.questionNumber}
                         </span>
-                        <div className="text-xs md:text-sm font-bold text-slate-900 leading-relaxed">
+                        <div className="text-xs md:text-sm font-bold text-slate-900 leading-relaxed whitespace-pre-line">
                           {parsedQ.prompt || `Câu hỏi số ${q.questionNumber}`}
                         </div>
                       </div>
