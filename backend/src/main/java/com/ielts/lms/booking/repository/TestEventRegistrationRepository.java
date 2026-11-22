@@ -2,6 +2,8 @@ package com.ielts.lms.booking.repository;
 
 import com.ielts.lms.booking.entity.TestEventRegistration;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -18,7 +20,8 @@ public interface TestEventRegistrationRepository extends JpaRepository<TestEvent
 
     List<TestEventRegistration> findByUserIdOrderByRegisteredAtDesc(Long userId);
 
-    Optional<TestEventRegistration> findByShiftIdAndUserId(Long shiftId, Long userId);
+    @Query(value = "SELECT * FROM test_event_registrations WHERE shift_id = :shiftId AND user_id = :userId AND (status IS NULL OR status != 'CANCELLED') ORDER BY registered_at DESC, id DESC LIMIT 1", nativeQuery = true)
+    Optional<TestEventRegistration> findByShiftIdAndUserId(@Param("shiftId") Long shiftId, @Param("userId") Long userId);
 
     boolean existsByShiftIdAndUserIdAndStatusNot(Long shiftId, Long userId, String status);
 }
