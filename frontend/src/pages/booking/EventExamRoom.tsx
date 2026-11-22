@@ -1234,7 +1234,9 @@ export default function EventExamRoom() {
 
                     const letters = parsedQ.optionLetters && parsedQ.optionLetters.length > 0
                       ? parsedQ.optionLetters
-                      : ['A', 'B', 'C', 'D', 'E', 'F'];
+                      : (parsedQ.options && Object.keys(parsedQ.options).length > 0)
+                        ? Object.keys(parsedQ.options)
+                        : ['A', 'B', 'C', 'D', 'E', 'F'];
                     const isGroupActive = groupQuestions.some((gq) => gq.questionNumber === activeQuestionNum);
                     const slotKeys = groupQuestions.map((gq) => `${gq.skill}_${gq.questionNumber}`);
                     const selectedLetters = slotKeys
@@ -1458,33 +1460,40 @@ export default function EventExamRoom() {
                     <div className="pt-2.5">
                       {parsedQ.type === 'MULTIPLE_CHOICE' ? (
                         <div className="space-y-1.5">
-                          {(['A', 'B', 'C', 'D'] as const).map((optKey) => {
-                            const optText = parsedQ.options?.[optKey] || '';
-                            const isSelected = (val || '').trim().toUpperCase() === optKey;
-                            return (
-                              <label
-                                key={optKey}
-                                onClick={() => handleAnswerChange(answerKey, optKey)}
-                                className={`flex items-start gap-2.5 p-2.5 rounded-xl border transition-all cursor-pointer ${
-                                  isSelected
-                                    ? 'bg-blue-50 border-blue-500 shadow-2xs ring-1 ring-blue-400'
-                                    : 'bg-white border-slate-200 hover:bg-slate-50 hover:border-slate-300'
-                                }`}
-                              >
-                                <div
-                                  className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 text-[9px] font-bold transition-all ${
-                                    isSelected ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white'
+                          {(() => {
+                            const mcKeys: string[] = (parsedQ.optionLetters && parsedQ.optionLetters.length > 0)
+                              ? parsedQ.optionLetters
+                              : (parsedQ.options && Object.keys(parsedQ.options).length > 0)
+                                ? Object.keys(parsedQ.options)
+                                : ['A', 'B', 'C', 'D'];
+                            return mcKeys.map((optKey) => {
+                              const optText = parsedQ.options?.[optKey] || '';
+                              const isSelected = (val || '').trim().toUpperCase() === optKey.toUpperCase();
+                              return (
+                                <label
+                                  key={optKey}
+                                  onClick={() => handleAnswerChange(answerKey, optKey)}
+                                  className={`flex items-start gap-2.5 p-2.5 rounded-xl border transition-all cursor-pointer ${
+                                    isSelected
+                                      ? 'bg-blue-50 border-blue-500 shadow-2xs ring-1 ring-blue-400'
+                                      : 'bg-white border-slate-200 hover:bg-slate-50 hover:border-slate-300'
                                   }`}
                                 >
-                                  {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
-                                </div>
-                                <div className="flex-1 text-xs text-slate-800 leading-relaxed select-text">
-                                  <strong className="mr-1.5 font-bold">{optKey}.</strong>
-                                  <span>{optText || `Lựa chọn ${optKey}`}</span>
-                                </div>
-                              </label>
-                            );
-                          })}
+                                  <div
+                                    className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 text-[9px] font-bold transition-all ${
+                                      isSelected ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white'
+                                    }`}
+                                  >
+                                    {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                                  </div>
+                                  <div className="flex-1 text-xs text-slate-800 leading-relaxed select-text">
+                                    <strong className="mr-1.5 font-bold">{optKey}.</strong>
+                                    <span>{optText || `Lựa chọn ${optKey}`}</span>
+                                  </div>
+                                </label>
+                              );
+                            });
+                          })()}
                         </div>
                       ) : parsedQ.type === 'MULTI_SELECT' ? (
                         <div className="space-y-2">

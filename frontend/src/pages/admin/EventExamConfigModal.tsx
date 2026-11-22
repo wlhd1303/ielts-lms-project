@@ -35,10 +35,23 @@ interface QuestionConfigItem {
 
 const DEFAULT_MULTI_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const LETTER_PRESETS: Record<string, string[]> = {
+  'A-D': ['A', 'B', 'C', 'D'],
   'A-E': ['A', 'B', 'C', 'D', 'E'],
   'A-F': ['A', 'B', 'C', 'D', 'E', 'F'],
   'A-G': ['A', 'B', 'C', 'D', 'E', 'F', 'G'],
   'A-H': ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'],
+  'A-J': ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'],
+};
+
+const MC_PRESETS: Record<string, string[]> = {
+  'A - D': ['A', 'B', 'C', 'D'],
+  'A - E': ['A', 'B', 'C', 'D', 'E'],
+  'A - F': ['A', 'B', 'C', 'D', 'E', 'F'],
+  'A - G': ['A', 'B', 'C', 'D', 'E', 'F', 'G'],
+  'A - H': ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'],
+  'A - J': ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'],
+  'i - viii': ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii'],
+  'i - x': ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'],
 };
 
 export default function EventExamConfigModal({
@@ -269,6 +282,54 @@ export default function EventExamConfigModal({
     });
   };
 
+  // Xác định danh sách phím lựa chọn (A..D, A..G, i..viii...) cho câu hỏi Trắc nghiệm
+  const getMcOptionKeys = (item: QuestionConfigItem): string[] => {
+    if (item.optionLetters && item.optionLetters.length > 0) {
+      return item.optionLetters;
+    }
+    const optKeys = Object.keys(item.options || {});
+    if (optKeys.length > 0) {
+      const hasBeyondD = optKeys.some((k) => !['A', 'B', 'C', 'D'].includes(k.toUpperCase())) || optKeys.length > 4;
+      if (hasBeyondD) {
+        return optKeys;
+      }
+    }
+    if (item.answer) {
+      const ansUpper = item.answer.trim().toUpperCase();
+      const alphabet = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+      const idx = alphabet.indexOf(ansUpper);
+      if (idx >= 4) {
+        return alphabet.slice(0, idx + 1);
+      }
+      const romanList = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
+      if (romanList.includes(item.answer.trim().toLowerCase())) {
+        return ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii'];
+      }
+    }
+    return ['A', 'B', 'C', 'D'];
+  };
+
+  // Thiết lập dải lựa chọn nhanh (Preset) cho Trắc nghiệm (A-D, A-G, i-viii...)
+  const handleSetMcPreset = (skill: string, num: number, presetLetters: string[]) => {
+    const key = `${skill}_${num}`;
+    const cur = questions[key];
+    if (!cur) return;
+    const newOptions: Record<string, string> = { ...cur.options };
+    presetLetters.forEach((letter) => {
+      if (newOptions[letter] === undefined) {
+        newOptions[letter] = '';
+      }
+    });
+    setQuestions({
+      ...questions,
+      [key]: {
+        ...cur,
+        optionLetters: presetLetters,
+        options: newOptions
+      }
+    });
+  };
+
   // Tính năng Nhập Nhanh Bulk Import từ Text (hỗ trợ cả dải câu nhóm không phân biệt thứ tự: 21-23. A, B, C)
   const handleApplyBulkImport = () => {
     if (!bulkText.trim()) return;
@@ -439,7 +500,7 @@ export default function EventExamConfigModal({
             type: val.type,
             imageUrl: val.imageUrl,
             options: (val.type === 'MULTIPLE_CHOICE' || val.type === 'MULTI_SELECT') ? val.options : undefined,
-            optionLetters: val.type === 'MULTI_SELECT' ? val.optionLetters : undefined,
+            optionLetters: (val.type === 'MULTIPLE_CHOICE' || val.type === 'MULTI_SELECT') ? val.optionLetters : undefined,
             groupId: val.groupId,
             groupStart: val.groupStart,
             groupEnd: val.groupEnd
@@ -1015,7 +1076,7 @@ export default function EventExamConfigModal({
                               className="px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-blue-700 outline-none focus:bg-white focus:border-blue-600"
                             >
                               <option value="FILL_IN_BLANK">📝 Điền từ / Tự luận ngắn</option>
-                              <option value="MULTIPLE_CHOICE">🔘 Trắc nghiệm 1 đáp án (A, B, C, D)</option>
+                              <option value="MULTIPLE_CHOICE">🔘 Trắc nghiệm 1 đáp án (A-D, A-G, A-J, i-x...)</option>
                               <option value="MULTI_SELECT">🔀 Chọn nhiều đáp án (Không phân biệt thứ tự)</option>
                               <option value="TFNG">⚖️ True / False / Not Given</option>
                               <option value="YNNG">✅ Yes / No / Not Given</option>
@@ -1081,53 +1142,79 @@ export default function EventExamConfigModal({
                         )}
 
                         {/* Hàng 3: Nhập đáp án theo từng dạng */}
-                        {cur.type === 'MULTIPLE_CHOICE' ? (
-                          <div className="p-3 bg-slate-50/80 rounded-xl border border-slate-200 space-y-2.5">
-                            <div className="flex items-center justify-between">
-                              <span className="text-[11px] font-bold text-slate-700">
-                                Nhập 4 lựa chọn A, B, C, D (hiển thị xuống dòng độc lập):
-                              </span>
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-[10px] font-bold text-slate-500">Chọn đáp án đúng:</span>
-                                {['A', 'B', 'C', 'D'].map((opt) => (
-                                  <button
-                                    key={opt}
-                                    type="button"
-                                    onClick={() => handleQuestionFieldChange(activeTab, num, 'answer', opt)}
-                                    className={`w-6 h-6 rounded-md text-xs font-black transition-all cursor-pointer ${
-                                      (cur.answer || '').toUpperCase() === opt
-                                        ? 'bg-blue-600 text-white shadow-xs'
-                                        : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-100'
-                                    }`}
-                                  >
-                                    {opt}
-                                  </button>
+                        {cur.type === 'MULTIPLE_CHOICE' ? (() => {
+                          const activeKeys = getMcOptionKeys(cur);
+                          return (
+                            <div className="p-3 bg-slate-50/80 rounded-xl border border-slate-200 space-y-2.5">
+                              <div className="flex items-center justify-between flex-wrap gap-2">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="text-[11px] font-bold text-slate-700">Phạm vi:</span>
+                                  {Object.entries(MC_PRESETS).map(([presetLabel, presetLetters]) => {
+                                    const isMatch = activeKeys.length === presetLetters.length && activeKeys[0] === presetLetters[0];
+                                    return (
+                                      <button
+                                        key={presetLabel}
+                                        type="button"
+                                        onClick={() => handleSetMcPreset(activeTab, num, presetLetters)}
+                                        className={`px-2 py-0.5 rounded-md text-[10px] font-black cursor-pointer transition-all ${
+                                          isMatch
+                                            ? 'bg-blue-600 text-white'
+                                            : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                                        }`}
+                                      >
+                                        {presetLabel}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+
+                                <div className="flex items-center gap-1 flex-wrap">
+                                  <span className="text-[10px] font-bold text-slate-500">Đ/A đúng:</span>
+                                  {activeKeys.map((opt) => (
+                                    <button
+                                      key={opt}
+                                      type="button"
+                                      onClick={() => handleQuestionFieldChange(activeTab, num, 'answer', opt)}
+                                      className={`min-w-6 h-6 px-1 rounded-md text-xs font-black transition-all cursor-pointer ${
+                                        (cur.answer || '').trim().toUpperCase() === opt.toUpperCase()
+                                          ? 'bg-blue-600 text-white shadow-xs'
+                                          : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-100'
+                                      }`}
+                                    >
+                                      {opt}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                {activeKeys.map((optKey) => (
+                                  <div key={optKey} className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleQuestionFieldChange(activeTab, num, 'answer', optKey)}
+                                      title="Nhấp để chọn làm đáp án đúng"
+                                      className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-black shrink-0 transition-all cursor-pointer ${
+                                        (cur.answer || '').trim().toUpperCase() === optKey.toUpperCase()
+                                          ? 'bg-blue-600 text-white'
+                                          : 'bg-slate-200 text-slate-700 hover:bg-blue-100'
+                                      }`}
+                                    >
+                                      {optKey}
+                                    </button>
+                                    <input
+                                      type="text"
+                                      placeholder={`Nội dung lựa chọn ${optKey}...`}
+                                      value={cur.options[optKey] || ''}
+                                      onChange={(e) => handleOptionChange(activeTab, num, optKey, e.target.value)}
+                                      className="flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg outline-none focus:border-blue-600"
+                                    />
+                                  </div>
                                 ))}
                               </div>
                             </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                              {(['A', 'B', 'C', 'D'] as const).map((optKey) => (
-                                <div key={optKey} className="flex items-center gap-2">
-                                  <span className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-black shrink-0 ${
-                                    (cur.answer || '').toUpperCase() === optKey
-                                      ? 'bg-blue-600 text-white'
-                                      : 'bg-slate-200 text-slate-700'
-                                  }`}>
-                                    {optKey}
-                                  </span>
-                                  <input
-                                    type="text"
-                                    placeholder={`Nội dung đáp án ${optKey}...`}
-                                    value={cur.options[optKey]}
-                                    onChange={(e) => handleOptionChange(activeTab, num, optKey, e.target.value)}
-                                    className="flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg outline-none focus:border-blue-600"
-                                  />
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        ) : cur.type === 'MULTI_SELECT' ? (
+                          );
+                        })() : cur.type === 'MULTI_SELECT' ? (
                           <div className="p-3 bg-purple-50/60 rounded-xl border border-purple-200 space-y-3">
                             <div className="flex items-center justify-between flex-wrap gap-2">
                               <div className="flex items-center gap-2 flex-wrap">
