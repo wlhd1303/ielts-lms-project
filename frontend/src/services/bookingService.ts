@@ -81,6 +81,10 @@ export interface TestEventShift {
   endTime: string;
   maxCapacity: number;
   currentRegistered: number;
+  eventId?: number;
+  eventTitle?: string;
+  eventDate?: string;
+  examFormat?: 'OFFLINE' | 'ONLINE';
 }
 
 export interface TestEvent {
@@ -132,6 +136,7 @@ export interface ExamAccessStatus {
   eventId?: number;
   shiftId?: number;
   eventTitle?: string;
+  eventDate?: string;
   shiftName?: string;
   examFormat?: string;
   skillType?: string;

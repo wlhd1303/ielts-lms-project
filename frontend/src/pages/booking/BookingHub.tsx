@@ -35,6 +35,24 @@ export default function BookingHub() {
     return `${y}-${m}-${day}`;
   };
 
+  // Format ngày thi rõ ràng (có thứ trong tuần, viết hoa, không bị lệch múi giờ UTC)
+  const formatExamDateBanner = (dateStr?: string | null): string => {
+    if (!dateStr) return '';
+    const clean = dateStr.substring(0, 10);
+    const parts = clean.split('-');
+    if (parts.length !== 3) return dateStr.toUpperCase();
+    const y = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10);
+    const d = parseInt(parts[2], 10);
+    if (isNaN(y) || isNaN(m) || isNaN(d)) return dateStr.toUpperCase();
+    const localDate = new Date(y, m - 1, d);
+    const weekdays = ['CHỦ NHẬT', 'THỨ HAI', 'THỨ BA', 'THỨ TƯ', 'THỨ NĂM', 'THỨ SÁU', 'THỨ BẢY'];
+    const weekday = weekdays[localDate.getDay()] || '';
+    const dd = String(d).padStart(2, '0');
+    const mm = String(m).padStart(2, '0');
+    return `${weekday}, ${dd}/${mm}/${y}`;
+  };
+
   // --- STATE TAB SUPPORT ---
   const [selectedDate, setSelectedDate] = useState<string>(
     () => formatLocalDate(new Date())
@@ -342,18 +360,19 @@ export default function BookingHub() {
 
       {/* Top Header Bar */}
       <header className="bg-white border-b border-slate-200/80 sticky top-0 z-30 shadow-sm backdrop-blur-md bg-white/95">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between">
-          <div className="flex items-center gap-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-0 sm:min-h-18 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => navigate('/dashboard')}
-              className="p-2.5 rounded-xl border border-slate-200/80 text-slate-500 hover:text-blue-600 hover:bg-blue-50/50 hover:border-blue-200 transition-all cursor-pointer font-bold text-xs flex items-center gap-1.5"
+              className="p-2 sm:p-2.5 rounded-xl border border-slate-200/80 text-slate-500 hover:text-blue-600 hover:bg-blue-50/50 hover:border-blue-200 transition-all cursor-pointer font-bold text-xs flex items-center gap-1.5 shrink-0"
             >
               <span>←</span>
               <span className="hidden sm:inline">Dashboard</span>
             </button>
-            <div>
-              <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                <span>🗓️</span> Lịch Hỗ Trợ & Thi Thử
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-1.5 truncate">
+                <span>🗓️</span>
+                <span className="truncate">Lịch Hỗ Trợ & Thi Thử</span>
               </h1>
               <p className="text-[11px] font-semibold text-slate-500 hidden sm:block">
                 Hệ thống đặt ca kèm 1-1 chuyên sâu và đăng ký thi thử IELTS tập trung
@@ -362,11 +381,11 @@ export default function BookingHub() {
           </div>
 
           {/* Right Controls: Tab Switch + Test Admin Toggle */}
-          <div className="flex items-center gap-2">
-            <div className="flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200/70 text-xs font-bold">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200/70 text-xs font-bold w-full sm:w-auto">
               <button
                 onClick={() => setActiveTab('support')}
-                className={`px-3.5 py-1.5 rounded-xl transition-all cursor-pointer ${
+                className={`flex-1 sm:flex-none px-3 sm:px-3.5 py-1.5 rounded-xl transition-all cursor-pointer text-center whitespace-nowrap ${
                   activeTab === 'support'
                     ? 'bg-white text-blue-600 shadow-sm font-black'
                     : 'text-slate-600 hover:text-slate-900'
@@ -376,7 +395,7 @@ export default function BookingHub() {
               </button>
               <button
                 onClick={() => setActiveTab('events')}
-                className={`px-3.5 py-1.5 rounded-xl transition-all cursor-pointer ${
+                className={`flex-1 sm:flex-none px-3 sm:px-3.5 py-1.5 rounded-xl transition-all cursor-pointer text-center whitespace-nowrap ${
                   activeTab === 'events'
                     ? 'bg-white text-blue-600 shadow-sm font-black'
                     : 'text-slate-600 hover:text-slate-900'
@@ -389,7 +408,7 @@ export default function BookingHub() {
             {isAdmin && (
               <button
                 onClick={() => navigate('/admin')}
-                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition-all cursor-pointer"
+                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition-all cursor-pointer shrink-0"
                 title="Đến trang quản trị hệ thống"
               >
                 <span>⚙️</span>
@@ -748,11 +767,8 @@ export default function BookingHub() {
                       className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-5 hover:shadow-md transition-all flex flex-col justify-between"
                     >
                       <div className="space-y-3">
-                        <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start justify-between gap-2 flex-wrap">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-[11px] font-black px-3 py-1 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100">
-                              📅 {new Date(ev.eventDate).toLocaleDateString('vi-VN')}
-                            </span>
                             {ev.examFormat === 'ONLINE' ? (
                               <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
                                 🌐 Thi Online
@@ -773,7 +789,23 @@ export default function BookingHub() {
                           </span>
                         </div>
 
-                        <h4 className="text-xl font-black text-slate-900 leading-snug">{ev.title}</h4>
+                        <h4 className="text-lg sm:text-xl font-black text-slate-900 leading-snug">{ev.title}</h4>
+
+                        {/* DÒNG ĐỎ TO VIẾT HOA HIỂN THỊ NGÀY THI NỔI BẬT CHO HỌC SINH */}
+                        <div className="bg-red-50 border-2 border-red-300 rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-2xs">
+                          <span className="text-xl shrink-0">📅</span>
+                          <div className="min-w-0">
+                            <p className="text-sm sm:text-base font-black text-red-600 uppercase tracking-wide leading-snug">
+                              NGÀY THI: {formatExamDateBanner(ev.eventDate)}
+                            </p>
+                            {ev.registrationDeadline && (
+                              <p className="text-[11px] font-extrabold text-red-500 uppercase mt-0.5">
+                                HẠN CHÓT ĐĂNG KÝ: {new Date(ev.registrationDeadline).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
                         {ev.description && (
                           <p className="text-xs text-slate-500 font-medium leading-relaxed">
                             {ev.description}
@@ -821,14 +853,14 @@ export default function BookingHub() {
                               return (
                                 <div
                                   key={shift.id}
-                                  className="p-3 bg-slate-50 rounded-2xl border border-slate-200/80 flex items-center justify-between gap-3"
+                                  className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                                 >
-                                  <div className="min-w-0">
-                                    <p className="text-xs font-black text-slate-900">
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-xs sm:text-sm font-black text-slate-900 leading-snug">
                                       {shift.shiftName} ({shift.startTime} - {shift.endTime})
                                     </p>
-                                    <div className="flex items-center gap-2 mt-1">
-                                      <div className="w-24 bg-slate-200 h-1.5 rounded-full overflow-hidden">
+                                    <div className="flex items-center gap-2 mt-1.5">
+                                      <div className="w-24 sm:w-28 bg-slate-200 h-1.5 rounded-full overflow-hidden">
                                         <div
                                           className={`h-full ${
                                             isFull ? 'bg-rose-500' : 'bg-indigo-600'
@@ -836,14 +868,14 @@ export default function BookingHub() {
                                           style={{ width: `${percent}%` }}
                                         ></div>
                                       </div>
-                                      <span className="text-[10px] font-bold text-slate-400">
+                                      <span className="text-[11px] font-bold text-slate-500">
                                         {shift.currentRegistered}/{shift.maxCapacity} chỗ
                                       </span>
                                     </div>
                                   </div>
 
                                   {isAlreadyRegistered ? (
-                                    <div className="flex items-center gap-2 shrink-0">
+                                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0">
                                       {isFinished ? (
                                         <span className="text-[11px] font-black text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1.5 rounded-xl">
                                           ✅ Đã có điểm {myReg?.overallScore !== null && myReg?.overallScore !== undefined ? `(${myReg.overallScore}⭐)` : ''}
@@ -860,12 +892,12 @@ export default function BookingHub() {
                                       {ev.examFormat === 'ONLINE' && (
                                         <button
                                           onClick={() => navigate(`/exam/${shift.id}`)}
-                                          className={`px-3.5 py-1.5 text-white rounded-xl text-xs font-black transition-all cursor-pointer shadow-sm flex items-center gap-1.5 ${
+                                          className={`flex-1 sm:flex-none justify-center px-3.5 py-2 sm:py-1.5 text-white rounded-xl text-xs font-black transition-all cursor-pointer shadow-sm flex items-center gap-1.5 ${
                                             isFinished
-                                              ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700'
+                                              ? 'bg-emerald-600 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700'
                                               : isInProgress
-                                              ? 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 animate-pulse'
-                                              : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 animate-pulse'
+                                              ? 'bg-purple-600 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 animate-pulse'
+                                              : 'bg-blue-600 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 animate-pulse'
                                           }`}
                                         >
                                           <span>{isFinished ? '📊 Xem kết quả' : isInProgress ? '📝 Tiếp tục thi' : 'Vào phòng thi'}</span>
@@ -875,7 +907,7 @@ export default function BookingHub() {
                                       {isAdmin && (
                                         <button
                                           onClick={() => handleAdminResetMyExam(shift.id)}
-                                          className="p-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold rounded-xl border border-amber-200 transition-all cursor-pointer"
+                                          className="p-2 sm:p-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold rounded-xl border border-amber-200 transition-all cursor-pointer"
                                           title="Admin: Reset lượt thi của tôi trong ca này"
                                         >
                                           🔄
@@ -883,13 +915,13 @@ export default function BookingHub() {
                                       )}
                                     </div>
                                   ) : isFull ? (
-                                    <span className="text-[11px] font-bold text-slate-400 bg-slate-200 px-3 py-1.5 rounded-xl shrink-0">
+                                    <span className="text-[11px] font-bold text-slate-400 bg-slate-200 px-3 py-1.5 rounded-xl shrink-0 self-start sm:self-center">
                                       Hết chỗ
                                     </span>
                                   ) : (
                                     <button
                                       onClick={() => handleOpenRegisterShift(shift)}
-                                      className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black transition-all cursor-pointer shrink-0 shadow-sm"
+                                      className="w-full sm:w-auto px-4 py-2 sm:py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black transition-all cursor-pointer shrink-0 shadow-sm text-center"
                                     >
                                       Đăng ký ca
                                     </button>
@@ -917,25 +949,34 @@ export default function BookingHub() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {myRegistrations.map((reg) => (
+                  {myRegistrations.map((reg) => {
+                    const matchedEvent = events.find((e) => e.shifts?.some((s) => s.id === reg.shift?.id));
+                    const ticketEventTitle = reg.shift?.eventTitle || matchedEvent?.title;
+                    const ticketEventDate = reg.shift?.eventDate || matchedEvent?.eventDate;
+                    return (
                     <div
                       key={reg.id}
-                      className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4 hover:shadow-md transition-all"
+                      className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3.5 hover:shadow-md transition-all"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span className="text-[10px] font-black uppercase text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          {ticketEventTitle && (
+                            <p className="text-xs sm:text-sm font-black text-slate-900 leading-snug">
+                              {ticketEventTitle}
+                            </p>
+                          )}
+                          <span className="inline-block text-[10px] font-black uppercase text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">
                             Ca: {reg.shift?.shiftName}
                           </span>
-                          <h4 className="text-base font-black text-slate-900 mt-1">
-                            {reg.shift?.startTime} - {reg.shift?.endTime}
+                          <h4 className="text-base font-black text-slate-900">
+                            ⏰ {reg.shift?.startTime} - {reg.shift?.endTime}
                           </h4>
                           <p className="text-xs font-semibold text-slate-500">
                             Thí sinh: <strong className="text-slate-800">{reg.fullName}</strong>
                           </p>
                         </div>
                         <span
-                          className={`text-[10px] font-black px-2.5 py-1 rounded-full ${
+                          className={`text-[10px] font-black px-2.5 py-1 rounded-full shrink-0 ${
                             reg.status === 'ATTENDED'
                               ? 'bg-blue-100 text-blue-700'
                               : reg.status === 'CANCELLED'
@@ -950,6 +991,15 @@ export default function BookingHub() {
                             : '🎟️ Vé hợp lệ'}
                         </span>
                       </div>
+
+                      {ticketEventDate && (
+                        <div className="bg-red-50 border-2 border-red-300 rounded-xl px-3 py-2 flex items-center gap-2">
+                          <span className="text-base shrink-0">📅</span>
+                          <p className="text-xs sm:text-sm font-black text-red-600 uppercase tracking-wide leading-snug">
+                            NGÀY THI: {formatExamDateBanner(ticketEventDate)}
+                          </p>
+                        </div>
+                      )}
 
                       {/* Bảng điểm chi tiết nếu đã có điểm */}
                       {reg.status === 'ATTENDED' && reg.overallScore !== null && reg.overallScore !== undefined && (
@@ -994,7 +1044,7 @@ export default function BookingHub() {
                           <div className="flex items-center gap-2">
                             <button
                               onClick={() => navigate(`/exam/${reg.shift.id}`)}
-                              className="flex-1 py-2.5 px-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-black rounded-xl shadow-sm hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                              className="flex-1 py-2.5 px-3 bg-blue-600 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-black rounded-xl shadow-sm hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                             >
                               <span>🚀</span>
                               <span>Vào Phòng Thi Online</span>
@@ -1054,7 +1104,8 @@ export default function BookingHub() {
                         )}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1219,7 +1270,7 @@ export default function BookingHub() {
                 type="button"
                 disabled={submittingBooking}
                 onClick={handleConfirmBooking}
-                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-black text-xs hover:opacity-95 cursor-pointer shadow-sm disabled:opacity-50"
+                className="flex-1 py-2.5 rounded-xl bg-blue-600 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-black text-xs hover:opacity-95 cursor-pointer shadow-sm disabled:opacity-50"
               >
                 {submittingBooking ? 'Đang xác nhận...' : 'Xác Nhận Đặt Ca'}
               </button>
@@ -1289,7 +1340,7 @@ export default function BookingHub() {
                 type="button"
                 disabled={submittingReg}
                 onClick={handleConfirmRegisterShift}
-                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-black text-xs hover:opacity-95 cursor-pointer shadow-sm disabled:opacity-50"
+                className="flex-1 py-2.5 rounded-xl bg-indigo-600 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-black text-xs hover:opacity-95 cursor-pointer shadow-sm disabled:opacity-50"
               >
                 {submittingReg ? 'Đang xử lý...' : 'Xác Nhận Giữ Chỗ'}
               </button>

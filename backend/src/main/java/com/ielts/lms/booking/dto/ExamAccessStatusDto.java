@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Data
@@ -18,6 +19,7 @@ public class ExamAccessStatusDto {
     private Long eventId;
     private Long shiftId;
     private String eventTitle;
+    private LocalDate eventDate;
     private String shiftName;
     private String examFormat; // OFFLINE, ONLINE
     private String skillType;  // LISTENING, READING, BOTH

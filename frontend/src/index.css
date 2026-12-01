@@ -5,6 +5,12 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Safari WebKit Button Reset: Tránh Safari vẽ đè nút trắng lên CSS Gradients */
+button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 /* Tùy chỉnh thanh cuộn siêu mượt bằng CSS thuần */
 ::-webkit-scrollbar {
   width: 6px;

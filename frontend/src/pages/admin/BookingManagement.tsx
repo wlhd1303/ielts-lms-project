@@ -281,6 +281,7 @@ export default function BookingManagement() {
   const [selectedShiftForStudents, setSelectedShiftForStudents] = useState<any | null>(null);
   const [shiftStudents, setShiftStudents] = useState<TestEventRegistration[]>([]);
   const [loadingShiftStudents, setLoadingShiftStudents] = useState(false);
+  const [resettingRegId, setResettingRegId] = useState<number | null>(null);
   const [scoringReg, setScoringReg] = useState<TestEventRegistration | null>(null);
   const [scoreL, setScoreL] = useState('');
   const [scoreR, setScoreR] = useState('');
@@ -801,21 +802,45 @@ export default function BookingManagement() {
   };
 
   const handleResetStudentRegistration = async (regId: number, fullName: string) => {
+    if (resettingRegId !== null) return;
     if (!window.confirm(`Bạn có chắc muốn cho thí sinh "${fullName}" thi lại? Dữ liệu bài làm dở dang hoặc đã hết giờ của ca này sẽ được xóa để bạn ấy làm lại.`)) {
       return;
     }
+    setResettingRegId(regId);
     try {
       await bookingService.resetRegistrationAdmin(regId);
       showToast(`Đã reset thành công lượt thi cho "${fullName}"! Thí sinh có thể vào thi lại.`, 'success');
       if (selectedShiftForStudents) {
-        handleViewShiftStudents(selectedShiftForStudents);
+        await handleViewShiftStudents(selectedShiftForStudents);
       }
       if (selectedExamEventId) {
-        fetchOnlineRegistrations(Number(selectedExamEventId));
+        await fetchOnlineRegistrations(Number(selectedExamEventId));
       }
     } catch (err: any) {
       showToast(err?.response?.data?.message || err?.message || 'Không thể reset lượt thi.', 'error');
+    } finally {
+      setResettingRegId(null);
     }
+  };
+
+  // Kiểm tra xem hạn chót đăng ký có sớm hơn giờ kết thúc ca muộn nhất không
+  const getLatestShiftEndTime = (shiftsList: Array<{ endTime?: string; startTime?: string }>) => {
+    let latest = '';
+    for (const s of shiftsList) {
+      const candidate = (s.endTime || s.startTime || '').trim().substring(0, 5);
+      if (candidate && candidate > latest) {
+        latest = candidate;
+      }
+    }
+    return latest;
+  };
+
+  const isDeadlineBeforeLatestShift = (eventDateStr: string, deadlineStr: string, shiftsList: Array<{ endTime?: string; startTime?: string }>) => {
+    if (!eventDateStr || !deadlineStr) return false;
+    const latestEnd = getLatestShiftEndTime(shiftsList);
+    if (!latestEnd) return false;
+    const latestShiftDateTime = `${eventDateStr}T${latestEnd}`;
+    return deadlineStr.substring(0, 16) < latestShiftDateTime;
   };
 
   const handleResetAllInShift = async (shiftId: number, shiftName: string) => {
@@ -841,7 +866,7 @@ export default function BookingManagement() {
       {/* Toast */}
       {toast && (
         <div
-          className={`fixed bottom-6 right-6 z-50 px-5 py-3 rounded-2xl shadow-xl border text-sm font-bold flex items-center gap-3 transition-all animate-slideUp ${
+          className={`fixed bottom-6 right-6 z-[70] px-5 py-3 rounded-2xl shadow-xl border text-sm font-bold flex items-center gap-3 transition-all animate-slideUp ${
             toast.type === 'success'
               ? 'bg-emerald-600 text-white border-emerald-500 shadow-emerald-600/20'
               : 'bg-rose-600 text-white border-rose-500 shadow-rose-600/20'
@@ -2072,6 +2097,8 @@ export default function BookingManagement() {
                                       ? 'bg-emerald-100 text-emerald-800'
                                       : reg.status === 'IN_PROGRESS'
                                       ? 'bg-amber-100 text-amber-800 animate-pulse'
+                                      : reg.status === 'CANCELLED'
+                                      ? 'bg-rose-100 text-rose-700'
                                       : 'bg-slate-100 text-slate-600'
                                   }`}
                                 >
@@ -2079,6 +2106,8 @@ export default function BookingManagement() {
                                     ? '✓ ĐÃ NỘP BÀI'
                                     : reg.status === 'IN_PROGRESS'
                                     ? '⏳ ĐANG LÀM BÀI'
+                                    : reg.status === 'CANCELLED'
+                                    ? '✕ ĐÃ HỦY'
                                     : 'CHƯA VÀO'}
                                 </span>
                               </td>
@@ -2134,13 +2163,16 @@ export default function BookingManagement() {
                                       👁️ Xem bài làm
                                     </button>
                                   )}
-                                  <button
-                                    onClick={() => handleResetStudentRegistration(reg.id, reg.fullName)}
-                                    className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold rounded-lg transition-colors cursor-pointer text-[11px]"
-                                    title="Cho phép thí sinh làm lại bài thi từ đầu (xóa bài dở dang/hết giờ)"
-                                  >
-                                    🔄 Cho thi lại
-                                  </button>
+                                  {reg.status !== 'CANCELLED' && (
+                                    <button
+                                      disabled={resettingRegId === reg.id}
+                                      onClick={() => handleResetStudentRegistration(reg.id, reg.fullName)}
+                                      className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold rounded-lg transition-colors cursor-pointer text-[11px] disabled:opacity-50"
+                                      title="Cho phép thí sinh làm lại bài thi từ đầu (xóa bài dở dang/hết giờ)"
+                                    >
+                                      {resettingRegId === reg.id ? '⏳ Đang reset...' : '🔄 Cho thi lại'}
+                                    </button>
+                                  )}
                                   <button
                                     onClick={() => handleOpenScoreStudent(reg)}
                                     className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg transition-colors cursor-pointer text-[11px]"
@@ -2370,7 +2402,7 @@ export default function BookingManagement() {
                   <div>
                     <p className="font-black text-slate-900">⏰ Khung giờ các ca thi (Shifts):</p>
                     <p className="text-[11px] text-slate-500 font-medium">
-                      Học viên được mở đề trong vòng 1 tiếng kể từ Giờ bắt đầu.
+                      Học viên được mở đề trong suốt khung giờ ca thi. Các ca trong cùng kỳ thi được tính chung 1 Bảng Xếp Hạng.
                     </p>
                   </div>
                   <button
@@ -2475,6 +2507,21 @@ export default function BookingManagement() {
                     </div>
                   ))}
                 </div>
+
+                {isDeadlineBeforeLatestShift(newEventDate, newEventDeadline, shiftsInput) && (
+                  <div className="p-2.5 bg-amber-50 border border-amber-300 rounded-xl text-[11px] text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span>
+                      ⚠️ <strong>Hạn chót đăng ký</strong> đang sớm hơn giờ kết thúc ca muộn nhất (<strong>{getLatestShiftEndTime(shiftsInput)}</strong>). Học viên ca tối có thể không đăng ký được!
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setNewEventDeadline(`${newEventDate}T${getLatestShiftEndTime(shiftsInput)}`)}
+                      className="shrink-0 px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white font-black rounded-lg cursor-pointer"
+                    >
+                      Cập nhật hạn chót ➔ {getLatestShiftEndTime(shiftsInput)}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -2645,7 +2692,7 @@ export default function BookingManagement() {
                   <div>
                     <p className="font-black text-slate-900">⏰ Khung giờ các ca thi (Shifts):</p>
                     <p className="text-[11px] text-slate-500 font-medium">
-                      Học viên được mở đề trong vòng 1 tiếng kể từ Giờ bắt đầu.
+                      Học viên được mở đề trong suốt khung giờ ca thi. Các ca trong cùng kỳ thi được tính chung 1 Bảng Xếp Hạng.
                     </p>
                   </div>
                   <button
@@ -2731,6 +2778,21 @@ export default function BookingManagement() {
                     </div>
                   ))}
                 </div>
+
+                {isDeadlineBeforeLatestShift(editDate, editDeadline, editShifts) && (
+                  <div className="p-2.5 bg-amber-50 border border-amber-300 rounded-xl text-[11px] text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span>
+                      ⚠️ <strong>Hạn chót đăng ký</strong> đang sớm hơn giờ kết thúc ca muộn nhất (<strong>{getLatestShiftEndTime(editShifts)}</strong>). Học viên ca tối có thể không đăng ký được!
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setEditDeadline(`${editDate}T${getLatestShiftEndTime(editShifts)}`)}
+                      className="shrink-0 px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white font-black rounded-lg cursor-pointer"
+                    >
+                      Cập nhật hạn chót ➔ {getLatestShiftEndTime(editShifts)}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -2810,7 +2872,13 @@ export default function BookingManagement() {
                         <td className="p-2.5">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                              st.status === 'ATTENDED' ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700'
+                              st.status === 'ATTENDED' || st.status === 'SUBMITTED'
+                                ? 'bg-blue-100 text-blue-700'
+                                : st.status === 'IN_PROGRESS'
+                                ? 'bg-purple-100 text-purple-700'
+                                : st.status === 'CANCELLED'
+                                ? 'bg-rose-100 text-rose-700'
+                                : 'bg-emerald-100 text-emerald-700'
                             }`}
                           >
                             {st.status}
@@ -2821,13 +2889,16 @@ export default function BookingManagement() {
                         </td>
                         <td className="p-2.5 text-right">
                           <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              onClick={() => handleResetStudentRegistration(st.id, st.fullName)}
-                              className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold rounded-lg cursor-pointer text-[11px]"
-                              title="Cho phép thí sinh làm lại từ đầu (xóa bài dở dang/hết giờ)"
-                            >
-                              🔄 Thi lại
-                            </button>
+                            {st.status !== 'CANCELLED' && (
+                              <button
+                                disabled={resettingRegId === st.id}
+                                onClick={() => handleResetStudentRegistration(st.id, st.fullName)}
+                                className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold rounded-lg cursor-pointer text-[11px] disabled:opacity-50"
+                                title="Cho phép thí sinh làm lại từ đầu (xóa bài dở dang/hết giờ)"
+                              >
+                                {resettingRegId === st.id ? '⏳ Đang reset...' : '🔄 Thi lại'}
+                              </button>
+                            )}
                             <button
                               onClick={() => handleOpenScoreStudent(st)}
                               className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded-lg cursor-pointer text-[11px]"

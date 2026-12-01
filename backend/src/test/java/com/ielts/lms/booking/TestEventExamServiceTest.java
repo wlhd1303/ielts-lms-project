@@ -246,4 +246,141 @@ class TestEventExamServiceTest {
         // Tối thiểu 1 tiếng -> 16:00
         assertThat(window[1]).isEqualTo(LocalDateTime.of(testEvent.getEventDate(), LocalTime.of(16, 0)));
     }
+
+    @Test
+    @DisplayName("Admin được phép bắt đầu/thi lại dù đã quá khung giờ ca thi (MISSED_WINDOW)")
+    void testStartExam_AdminBypassesWindowLimits() {
+        User adminUser = new User();
+        adminUser.setId(999L);
+        adminUser.setUsername("admin11");
+        adminUser.setRole("ROLE_ADMIN");
+
+        // Đặt ngày thi đã qua 2 ngày trước
+        testEvent.setEventDate(LocalDate.now(TestEventExamService.VN_ZONE).minusDays(2));
+        testShift.setStartTime("14:00");
+        testShift.setEndTime("16:00");
+
+        TestEventRegistration adminReg = new TestEventRegistration();
+        adminReg.setId(77L);
+        adminReg.setShift(testShift);
+        adminReg.setUser(adminUser);
+        adminReg.setStatus("REGISTERED");
+
+        when(shiftRepository.findById(10L)).thenReturn(Optional.of(testShift));
+        when(registrationRepository.findByShiftIdAndUserId(10L, 999L)).thenReturn(Optional.of(adminReg));
+        when(questionRepository.findByTestEventIdOrderBySkillAscQuestionNumberAsc(1L)).thenReturn(List.of());
+
+        StartExamResponseDto res = examService.startExam(10L, adminUser);
+
+        assertThat(res).isNotNull();
+        assertThat(adminReg.getStatus()).isEqualTo("IN_PROGRESS");
+        assertThat(adminReg.getExamStartedAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("Reset lượt thi xóa sạch điểm, đáp án, feedback và đưa trạng thái về REGISTERED")
+    void testResetExamRegistration_ClearsAllFieldsAndFeedback() {
+        User adminUser = new User();
+        adminUser.setId(999L);
+        adminUser.setRole("ROLE_ADMIN");
+
+        testRegistration.setStatus("ATTENDED");
+        testRegistration.setExamStartedAt(Timestamp.valueOf(LocalDateTime.now().minusHours(2)));
+        testRegistration.setExamSubmittedAt(Timestamp.valueOf(LocalDateTime.now().minusHours(1)));
+        testRegistration.setStudentAnswers("{\"READING_1\":\"TRUE\"}");
+        testRegistration.setReadingCorrectCount(25);
+        testRegistration.setScoreReading(6.0);
+        testRegistration.setOverallScore(6.0);
+        testRegistration.setFeedback("Tốt");
+
+        when(registrationRepository.findById(1000L)).thenReturn(Optional.of(testRegistration));
+
+        examService.resetExamRegistration(1000L, adminUser);
+
+        assertThat(testRegistration.getStatus()).isEqualTo("REGISTERED");
+        assertThat(testRegistration.getExamStartedAt()).isNull();
+        assertThat(testRegistration.getExamSubmittedAt()).isNull();
+        assertThat(testRegistration.getStudentAnswers()).isNull();
+        assertThat(testRegistration.getReadingCorrectCount()).isEqualTo(0);
+        assertThat(testRegistration.getListeningCorrectCount()).isEqualTo(0);
+        assertThat(testRegistration.getScoreReading()).isNull();
+        assertThat(testRegistration.getOverallScore()).isNull();
+        assertThat(testRegistration.getFeedback()).isNull();
+    }
+
+    @Test
+    @DisplayName("Bảng Xếp Hạng chung (Tất cả ca) gộp nhiều ca và khử trùng thí sinh, giữ điểm cao nhất")
+    void testGetEventLeaderboard_DeduplicatesMultiShiftUsers() {
+        TestEventShift eveningShift = new TestEventShift();
+        eveningShift.setId(20L);
+        eveningShift.setTestEvent(testEvent);
+        eveningShift.setShiftName("Ca Tối");
+        eveningShift.setStartTime("18:00");
+        eveningShift.setEndTime("20:30");
+
+        User student2 = new User();
+        student2.setId(200L);
+        student2.setUsername("student2");
+        student2.setFullName("Học Viên B");
+
+        // Thí sinh 1 thi cả 2 ca: Ca 1 được 5.5, Ca Tối được 7.5
+        TestEventRegistration reg1Shift1 = new TestEventRegistration();
+        reg1Shift1.setId(101L);
+        reg1Shift1.setShift(testShift);
+        reg1Shift1.setUser(testStudent);
+        reg1Shift1.setFullName("Học Viên A");
+        reg1Shift1.setStatus("ATTENDED");
+        reg1Shift1.setReadingCorrectCount(19);
+        reg1Shift1.setScoreReading(5.5);
+        reg1Shift1.setOverallScore(5.5);
+        reg1Shift1.setExamSubmittedAt(Timestamp.valueOf(LocalDateTime.now().minusHours(3)));
+
+        TestEventRegistration reg1Shift2 = new TestEventRegistration();
+        reg1Shift2.setId(102L);
+        reg1Shift2.setShift(eveningShift);
+        reg1Shift2.setUser(testStudent);
+        reg1Shift2.setFullName("Học Viên A");
+        reg1Shift2.setStatus("ATTENDED");
+        reg1Shift2.setReadingCorrectCount(34);
+        reg1Shift2.setScoreReading(7.5);
+        reg1Shift2.setOverallScore(7.5);
+        reg1Shift2.setExamSubmittedAt(Timestamp.valueOf(LocalDateTime.now().minusHours(1)));
+
+        // Thí sinh 2 thi Ca Tối được 6.5
+        TestEventRegistration reg2Shift2 = new TestEventRegistration();
+        reg2Shift2.setId(103L);
+        reg2Shift2.setShift(eveningShift);
+        reg2Shift2.setUser(student2);
+        reg2Shift2.setFullName("Học Viên B");
+        reg2Shift2.setStatus("ATTENDED");
+        reg2Shift2.setReadingCorrectCount(28);
+        reg2Shift2.setScoreReading(6.5);
+        reg2Shift2.setOverallScore(6.5);
+        reg2Shift2.setExamSubmittedAt(Timestamp.valueOf(LocalDateTime.now().minusHours(1)));
+
+        when(eventRepository.findById(1L)).thenReturn(Optional.of(testEvent));
+        when(registrationRepository.findByShiftTestEventId(1L)).thenReturn(List.of(reg1Shift1, reg1Shift2, reg2Shift2));
+        when(questionRepository.findByTestEventIdOrderBySkillAscQuestionNumberAsc(1L)).thenReturn(List.of());
+
+        EventLeaderboardDto lb = examService.getEventLeaderboard(1L, null, "OVERALL", testStudent, false);
+
+        // Chỉ có 2 thí sinh duy nhất (không trùng Học Viên A)
+        assertThat(lb.getTotalParticipants()).isEqualTo(2);
+        assertThat(lb.getRankings()).hasSize(2);
+        assertThat(lb.getRankings().get(0).getUserId()).isEqualTo(100L);
+        assertThat(lb.getRankings().get(0).getOverallScore()).isEqualTo(7.5);
+        assertThat(lb.getRankings().get(0).getShiftName()).isEqualTo("Ca Tối");
+        assertThat(lb.getRankings().get(1).getUserId()).isEqualTo(200L);
+        assertThat(lb.getMyRank().getRank()).isEqualTo(1);
+        assertThat(lb.getMyRank().getOverallScore()).isEqualTo(7.5);
+    }
+
+    @Test
+    @DisplayName("TestEventShift trả về đầy đủ thông tin ngày thi và tên kỳ thi cho vé dự thi")
+    void testTestEventShift_ExposesEventMetadataJsonFields() {
+        assertThat(testShift.getEventId()).isEqualTo(testEvent.getId());
+        assertThat(testShift.getEventTitle()).isEqualTo(testEvent.getTitle());
+        assertThat(testShift.getEventDate()).isEqualTo(testEvent.getEventDate());
+        assertThat(testShift.getExamFormat()).isEqualTo(testEvent.getExamFormat());
+    }
 }

@@ -65,6 +65,20 @@ export default function EventExamRoom() {
   const storageKey = regId ? `event_exam_draft_reg_${regId}` : `event_exam_draft_${shiftIdNum}`;
   const stageKey = regId ? `event_exam_stage_reg_${regId}` : `event_exam_stage_${shiftIdNum}`;
   const pdfHighlightKey = regId ? `event_pdf_hl_reg_${regId}` : `event_pdf_hl_${shiftIdNum}`;
+  const getTextHighlightKey = (skill: string, passageNum: number, customRegId?: number) => {
+    const rid = customRegId ?? regId;
+    return rid
+      ? `event_text_hl_reg_${rid}_${skill}_p${passageNum}`
+      : `event_text_hl_${shiftIdNum}_${skill}_p${passageNum}`;
+  };
+  const clearAllPassageTextHighlights = (customRegId?: number) => {
+    ['READING', 'LISTENING'].forEach((sk) => {
+      [1, 2, 3, 4].forEach((pNum) => {
+        localStorage.removeItem(getTextHighlightKey(sk, pNum, customRegId));
+        localStorage.removeItem(`event_text_hl_${shiftIdNum}_${sk}_p${pNum}`);
+      });
+    });
+  };
 
   const getSavedDraft = () => {
     const primary = localStorage.getItem(storageKey);
@@ -139,13 +153,29 @@ export default function EventExamRoom() {
     try {
       setLoading(true);
       const data = await bookingService.startExam(shiftIdNum);
+
+      // Xóa nháp cũ trong localStorage khi bắt đầu một lượt thi hoàn toàn mới (tránh dính đáp án cũ sau khi Admin bấm Cho thi lại)
+      const freshStorageKey = data.registrationId ? `event_exam_draft_reg_${data.registrationId}` : storageKey;
+      const freshStageKey = data.registrationId ? `event_exam_stage_reg_${data.registrationId}` : stageKey;
+      const freshPdfHlKey = data.registrationId ? `event_pdf_hl_reg_${data.registrationId}` : pdfHighlightKey;
+      if (accessStatus?.status !== 'IN_PROGRESS') {
+        localStorage.removeItem(freshStorageKey);
+        localStorage.removeItem(freshStageKey);
+        localStorage.removeItem(freshPdfHlKey);
+        localStorage.removeItem(`event_exam_draft_${shiftIdNum}`);
+        localStorage.removeItem(`event_exam_stage_${shiftIdNum}`);
+        localStorage.removeItem(`event_pdf_hl_${shiftIdNum}`);
+        clearAllPassageTextHighlights(data.registrationId);
+        setAnswers({});
+      }
+
       setExamData(data);
       setTimeLeft(data.remainingSeconds || 3600);
 
       const hasPassages = !!data.passageText && data.passageText.trim().length > 0;
       const defaultToPdf = !!data.pdfUrl && !hasPassages;
 
-      const savedStage = getSavedStage();
+      const savedStage = accessStatus?.status === 'IN_PROGRESS' ? getSavedStage() : null;
       if (data.skillType === 'BOTH') {
         if (savedStage === 'READING') {
           setCurrentStage('READING');
@@ -164,12 +194,14 @@ export default function EventExamRoom() {
         setLeftTab(defaultToPdf ? 'pdf' : 'passage');
       }
 
-      const savedDraft = getSavedDraft();
-      if (savedDraft) {
-        try {
-          setAnswers(JSON.parse(savedDraft));
-        } catch {
-          // ignore
+      if (accessStatus?.status === 'IN_PROGRESS') {
+        const savedDraft = getSavedDraft();
+        if (savedDraft) {
+          try {
+            setAnswers(JSON.parse(savedDraft));
+          } catch {
+            // ignore
+          }
         }
       }
 
@@ -300,6 +332,7 @@ export default function EventExamRoom() {
       localStorage.removeItem(`event_exam_draft_${shiftIdNum}`);
       localStorage.removeItem(`event_exam_stage_${shiftIdNum}`);
       localStorage.removeItem(`event_pdf_hl_${shiftIdNum}`);
+      clearAllPassageTextHighlights();
       setAccessStatus((prev) => (prev ? { ...prev, status: 'SUBMITTED' } : null));
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.response?.data?.error || err?.message || 'Có lỗi xảy ra khi nộp bài.';
@@ -323,6 +356,21 @@ export default function EventExamRoom() {
     return `${mins.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
+  const formatExamDateBanner = (dateStr?: string | null): string => {
+    if (!dateStr) return '';
+    const clean = dateStr.substring(0, 10);
+    const parts = clean.split('-');
+    if (parts.length !== 3) return dateStr.toUpperCase();
+    const y = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10);
+    const d = parseInt(parts[2], 10);
+    if (isNaN(y) || isNaN(m) || isNaN(d)) return dateStr.toUpperCase();
+    const localDate = new Date(y, m - 1, d);
+    const weekdays = ['CHỦ NHẬT', 'THỨ HAI', 'THỨ BA', 'THỨ TƯ', 'THỨ NĂM', 'THỨ SÁU', 'THỨ BẢY'];
+    const weekday = weekdays[localDate.getDay()] || '';
+    return `${weekday}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+  };
+
   const userRole = localStorage.getItem('role') || '';
   const isAdmin = userRole === 'ROLE_ADMIN' || userRole === 'ADMIN';
 
@@ -339,6 +387,7 @@ export default function EventExamRoom() {
       localStorage.removeItem(`event_exam_draft_${shiftIdNum}`);
       localStorage.removeItem(`event_exam_stage_${shiftIdNum}`);
       localStorage.removeItem(`event_pdf_hl_${shiftIdNum}`);
+      clearAllPassageTextHighlights();
       setResultRecord(null);
       setExamData(null);
       setAnswers({});
@@ -396,7 +445,9 @@ export default function EventExamRoom() {
 
     try {
       const mark = document.createElement('mark');
-      mark.className = 'ielts-question-hl bg-amber-300 text-slate-900 font-bold px-1 py-0.5 rounded cursor-pointer transition-all hover:bg-amber-400 shadow-xs';
+      mark.className = 'ielts-question-hl bg-amber-300/90 text-inherit rounded-[2px] cursor-pointer transition-colors hover:bg-amber-400';
+      mark.style.padding = '0';
+      mark.style.margin = '0';
       mark.title = 'Click để bỏ highlight';
       try {
         range.surroundContents(mark);
@@ -601,13 +652,26 @@ export default function EventExamRoom() {
                 ← Quay lại Trang Chủ
               </button>
 
-              <button
-                onClick={() => setShowLeaderboardModal(true)}
-                className="px-6 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-amber-500/20 cursor-pointer flex items-center gap-2"
-              >
-                <span>🏆 Xem Vị Trí Của Bạn Trên Bảng Xếp Hạng</span>
-                <span>➔</span>
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                {isAdmin && (
+                  <button
+                    onClick={handleResetMyExam}
+                    className="px-4 py-2.5 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5"
+                    title="Đặt lại lượt thi của bạn để kiểm thử lại từ đầu"
+                  >
+                    <span>🔄</span>
+                    <span>Reset & Thi Lại (Admin)</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={() => setShowLeaderboardModal(true)}
+                  className="px-6 py-2.5 bg-amber-500 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-amber-500/20 cursor-pointer flex items-center gap-2"
+                >
+                  <span>🏆 Xem Vị Trí Của Bạn Trên Bảng Xếp Hạng</span>
+                  <span>➔</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -640,6 +704,13 @@ export default function EventExamRoom() {
             <p className="text-xs text-slate-400 font-medium mt-1">
               Ca thi: <strong>{accessStatus.shiftName}</strong>
             </p>
+            {(accessStatus.eventDate || accessStatus.windowStart) && (
+              <div className="mt-3 bg-red-500/20 border-2 border-red-400/70 rounded-xl px-3.5 py-2">
+                <p className="text-sm font-black text-red-300 uppercase tracking-wide">
+                  📅 NGÀY THI: {formatExamDateBanner(accessStatus.eventDate || accessStatus.windowStart)}
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="p-6 bg-slate-800/80 rounded-2xl border border-slate-700/80 space-y-2">
@@ -702,6 +773,13 @@ export default function EventExamRoom() {
             <p className="text-xs text-slate-500 font-medium mt-1">
               Ca thi: <strong>{accessStatus.shiftName}</strong> • Thời lượng: <strong>{accessStatus.durationMinutes} phút</strong>
             </p>
+            {(accessStatus.eventDate || accessStatus.windowStart) && (
+              <div className="mt-3 bg-red-50 border-2 border-red-300 rounded-xl px-3.5 py-2 inline-block">
+                <p className="text-sm font-black text-red-600 uppercase tracking-wide">
+                  📅 NGÀY THI: {formatExamDateBanner(accessStatus.eventDate || accessStatus.windowStart)}
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="p-4 bg-blue-50 border border-blue-200/80 rounded-2xl text-left text-xs text-blue-900 space-y-2">
@@ -743,6 +821,19 @@ export default function EventExamRoom() {
           <p className="text-xs text-slate-500 font-medium leading-relaxed">
             Thời gian mở cổng của ca thi này đã kết thúc. Bạn không thể mở bài thi mới được nữa.
           </p>
+          {isAdmin && (
+            <div className="p-3 bg-amber-50 border border-amber-300 rounded-2xl space-y-2 text-left">
+              <span className="text-[11px] font-bold text-amber-900 block">
+                👑 Chế độ Admin: Bạn vẫn có thể mở đề kiểm thử / thi lại dù đã quá khung giờ ca thi.
+              </span>
+              <button
+                onClick={handleStartExam}
+                className="w-full py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-900 rounded-xl text-xs font-black transition-all cursor-pointer shadow-sm"
+              >
+                🚀 Mở Đề Thi Ngay (Admin Mode)
+              </button>
+            </div>
+          )}
           <button
             onClick={() => navigate('/booking')}
             className="w-full py-2.5 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition-all cursor-pointer"
@@ -947,7 +1038,7 @@ export default function EventExamRoom() {
           {isBoth && currentStage === 'LISTENING' && timeLeft > 0 ? (
             <button
               onClick={handleCompleteListeningAndSwitchToReading}
-              className="px-3 md:px-4 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl text-xs font-black shadow-md shadow-purple-600/20 transition-all active:scale-95 cursor-pointer flex items-center gap-1.5"
+              className="px-3 md:px-4 py-1.5 bg-purple-600 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl text-xs font-black shadow-md shadow-purple-600/20 transition-all active:scale-95 cursor-pointer flex items-center gap-1.5"
             >
               <span className="hidden sm:inline">Nộp Listening & Sang Reading</span>
               <span className="sm:hidden">Sang Reading</span>
@@ -1108,6 +1199,7 @@ export default function EventExamRoom() {
                 title={currentPassage.title}
                 instruction={currentPassage.instruction}
                 imageUrl={currentPassage.imageUrl}
+                storageKey={getTextHighlightKey(activeSkill, activePassageId)}
                 onImageClick={(url) => setPreviewImageUrl(url)}
               />
             ) : examData.pdfUrl ? (
@@ -1596,7 +1688,7 @@ export default function EventExamRoom() {
             {isBoth && currentStage === 'LISTENING' && timeLeft > 0 ? (
               <button
                 onClick={handleCompleteListeningAndSwitchToReading}
-                className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl text-xs font-black shadow-md shadow-purple-600/20 transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
+                className="w-full py-2.5 bg-purple-600 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl text-xs font-black shadow-md shadow-purple-600/20 transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <span>Nộp Listening & Sang Reading</span>
                 <span>➔</span>
