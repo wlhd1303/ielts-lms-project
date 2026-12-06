@@ -188,7 +188,8 @@ public class DataInitializer {
                 }
             }
 
-            // 4. Đồng bộ 5 kỳ thi IELTS Reading Nền vào test_events, test_event_shifts, test_event_questions
+            // 4. Chỉ khởi tạo (seed) các kỳ thi IELTS Reading Nền nếu CHƯA tồn tại trong DB
+            // TUYỆT ĐỐI KHÔNG ghi đè isPublished, eventDate, shifts, questions hay kết quả thí sinh của kỳ thi đã có!
             java.util.List<com.fasterxml.jackson.databind.JsonNode> testNodes = new java.util.ArrayList<>();
             if (readingTestsNode != null) {
                 for (com.fasterxml.jackson.databind.JsonNode tn : readingTestsNode) {
@@ -198,6 +199,7 @@ public class DataInitializer {
                 testNodes.add(readingNode);
             }
 
+            java.util.List<com.ielts.lms.booking.entity.TestEvent> allCurrentEvents = eventRepository.findAll();
             for (com.fasterxml.jackson.databind.JsonNode tNode : testNodes) {
                 Long tId = tNode.has("id") ? tNode.get("id").asLong() : null;
                 String tTitle = tNode.has("title") ? tNode.get("title").asText() : "IELTS Academic Practice Examination • Reading Test";
@@ -205,17 +207,23 @@ public class DataInitializer {
                 String tPdf = tNode.has("pdfUrl") ? tNode.get("pdfUrl").asText() : "";
                 String tPassages = tNode.has("passageText") ? tNode.get("passageText").asText() : "";
 
-                com.ielts.lms.booking.entity.TestEvent targetEvent = null;
+                com.ielts.lms.booking.entity.TestEvent existingEvent = null;
                 if (tId != null) {
-                    targetEvent = eventRepository.findById(tId).orElse(null);
+                    existingEvent = eventRepository.findById(tId).orElse(null);
                 }
-                if (targetEvent == null) {
-                    targetEvent = eventRepository.findAll().stream()
+                if (existingEvent == null) {
+                    existingEvent = allCurrentEvents.stream()
                             .filter(ev -> tTitle.equalsIgnoreCase(ev.getTitle()))
                             .findFirst()
-                            .orElseGet(com.ielts.lms.booking.entity.TestEvent::new);
+                            .orElse(null);
                 }
 
+                // Kỳ thi đã tồn tại trong DB -> giữ nguyên 100% cấu hình Admin, ca thi, câu hỏi và bài làm thí sinh
+                if (existingEvent != null) {
+                    continue;
+                }
+
+                com.ielts.lms.booking.entity.TestEvent targetEvent = new com.ielts.lms.booking.entity.TestEvent();
                 targetEvent.setTitle(tTitle);
                 targetEvent.setDescription(tDesc);
                 targetEvent.setLocation("Phòng Thi Trực Tuyến (Online Exam Room)");
@@ -223,7 +231,7 @@ public class DataInitializer {
                 targetEvent.setSkillType("READING");
                 targetEvent.setDurationMinutes(60);
                 targetEvent.setAllowReview(true);
-                targetEvent.setIsPublished(true);
+                targetEvent.setIsPublished(false); // Bản nháp mặc định cho tới khi Admin chủ động công khai
                 targetEvent.setIsLeaderboardPublic(true);
                 targetEvent.setEventDate(today);
                 targetEvent.setStatus("OPEN");
@@ -232,45 +240,17 @@ public class DataInitializer {
 
                 com.ielts.lms.booking.entity.TestEvent savedEvent = eventRepository.save(targetEvent);
 
-                // Cập nhật ca thi trực tuyến mở cả ngày để học viên có thể vào thi bất kỳ lúc nào
-                java.util.List<com.ielts.lms.booking.entity.TestEventShift> shifts = shiftRepository.findByTestEventId(savedEvent.getId());
-                if (shifts == null || shifts.isEmpty()) {
-                    com.ielts.lms.booking.entity.TestEventShift shift1 = new com.ielts.lms.booking.entity.TestEventShift();
-                    shift1.setTestEvent(savedEvent);
-                    shift1.setShiftName("Ca Thi Trực Tuyến (Vào Thi Ngay)");
-                    shift1.setStartTime("00:00");
-                    shift1.setEndTime("23:59");
-                    shift1.setMaxCapacity(100);
-                    shift1.setCurrentRegistered(0);
-                    shiftRepository.save(shift1);
-                } else {
-                    com.ielts.lms.booking.entity.TestEventShift s1 = shifts.get(0);
-                    s1.setShiftName("Ca Thi Trực Tuyến (Vào Thi Ngay)");
-                    s1.setStartTime("00:00");
-                    s1.setEndTime("23:59");
-                    shiftRepository.save(s1);
-                }
+                com.ielts.lms.booking.entity.TestEventShift shift1 = new com.ielts.lms.booking.entity.TestEventShift();
+                shift1.setTestEvent(savedEvent);
+                shift1.setShiftName("Ca Thi Trực Tuyến (Vào Thi Ngay)");
+                shift1.setStartTime("00:00");
+                shift1.setEndTime("23:59");
+                shift1.setMaxCapacity(100);
+                shift1.setCurrentRegistered(0);
+                shiftRepository.save(shift1);
 
-                // Tự động làm mới phiên thi cũ từ các ngày trước để tài khoản test luôn mở đề thi được ngay
-                shifts = shiftRepository.findByTestEventId(savedEvent.getId());
-                if (shifts != null) {
-                    for (com.ielts.lms.booking.entity.TestEventShift sh : shifts) {
-                        java.util.List<com.ielts.lms.booking.entity.TestEventRegistration> regs = registrationRepository.findByShiftId(sh.getId());
-                        for (com.ielts.lms.booking.entity.TestEventRegistration reg : regs) {
-                            if (reg.getExamStartedAt() != null && reg.getExamStartedAt().toLocalDateTime().toLocalDate().isBefore(today)) {
-                                reg.setStatus("REGISTERED");
-                                reg.setExamStartedAt(null);
-                                reg.setExamSubmittedAt(null);
-                                registrationRepository.save(reg);
-                            }
-                        }
-                    }
-                }
-
-                // Đồng bộ chính xác 40 câu hỏi Reading vào test_event_questions
+                // Seed 40 câu hỏi Reading cho kỳ thi vừa tạo mới
                 if (tNode.has("questions") && tNode.get("questions").isArray()) {
-                    eventQuestionRepository.deleteAll(eventQuestionRepository.findByTestEventIdOrderBySkillAscQuestionNumberAsc(savedEvent.getId()));
-
                     java.util.List<com.ielts.lms.booking.entity.TestEventQuestion> eventQuestions = new java.util.ArrayList<>();
                     for (com.fasterxml.jackson.databind.JsonNode qNode : tNode.get("questions")) {
                         com.ielts.lms.booking.entity.TestEventQuestion eq = new com.ielts.lms.booking.entity.TestEventQuestion();
@@ -282,7 +262,7 @@ public class DataInitializer {
                         eventQuestions.add(eq);
                     }
                     eventQuestionRepository.saveAll(eventQuestions);
-                    System.out.println(">>> [DataInitializer] Đã đồng bộ hoàn tất " + eventQuestions.size()
+                    System.out.println(">>> [DataInitializer] Đã khởi tạo mới " + eventQuestions.size()
                             + " câu hỏi cho Sự kiện thi Online ID " + savedEvent.getId() + " - " + savedEvent.getTitle());
                 }
             }
