@@ -138,6 +138,24 @@ export const serializePassageData = (passages: PassageData[]): string => {
   return JSON.stringify({ passages: normalized });
 };
 
+export const normalizeQuestionType = (rawType?: string): ExamQuestionType => {
+  const upper = (rawType || '').trim().toUpperCase().replace(/[\s/-]+/g, '_');
+  if (upper === 'TFNG' || upper === 'TRUE_FALSE_NOT_GIVEN') return 'TFNG';
+  if (upper === 'YNNG' || upper === 'YES_NO_NOT_GIVEN') return 'YNNG';
+  if (upper === 'MULTIPLE_CHOICE' || upper === 'MC') return 'MULTIPLE_CHOICE';
+  if (upper === 'MULTI_SELECT' || upper === 'MULTIPLE_SELECT') return 'MULTI_SELECT';
+  return 'FILL_IN_BLANK';
+};
+
+/**
+ * Tự động thêm dòng dấu chấm (...................) sau placeholder [số] trong câu hỏi điền từ
+ * để học sinh nhìn rõ vị trí ô trống cần điền (chuẩn đề thi IELTS).
+ */
+export const formatPromptBlanks = (prompt?: string): string => {
+  if (!prompt) return '';
+  return prompt.replace(/\[(\d+)\](?!\s*[._]{4,})/g, '[$1] ....................');
+};
+
 export const parseQuestionData = (rawText?: string): StructuredQuestionPayload => {
   if (!rawText || !rawText.trim()) {
     return {
@@ -154,7 +172,7 @@ export const parseQuestionData = (rawText?: string): StructuredQuestionPayload =
       if (parsed.prompt !== undefined || parsed.type !== undefined) {
         return {
           prompt: parsed.prompt || '',
-          type: (parsed.type as ExamQuestionType) || 'FILL_IN_BLANK',
+          type: normalizeQuestionType(parsed.type),
           imageUrl: normalizeImageUrl(parsed.imageUrl || ''),
           options: parsed.options || { A: '', B: '', C: '', D: '' },
           optionLetters: Array.isArray(parsed.optionLetters) ? parsed.optionLetters : undefined,

@@ -9,6 +9,7 @@ import {
 import {
   parsePassageData,
   parseQuestionData,
+  formatPromptBlanks,
   type PassageData,
   normalizeImageUrl,
   getGoogleDriveFileId
@@ -1380,7 +1381,7 @@ export default function EventExamRoom() {
                                 🔀 Chọn {groupQuestions.length} đáp án (Không phân biệt thứ tự)
                               </span>
                               <div className="text-xs md:text-sm font-bold text-slate-900 leading-relaxed whitespace-pre-line">
-                                {parsedQ.prompt || `Câu ${groupQuestions[0].questionNumber}–${groupQuestions[groupQuestions.length - 1].questionNumber}: Chọn ${groupQuestions.length} đáp án đúng`}
+                                {formatPromptBlanks(parsedQ.prompt) || `Câu ${groupQuestions[0].questionNumber}–${groupQuestions[groupQuestions.length - 1].questionNumber}: Chọn ${groupQuestions.length} đáp án đúng`}
                               </div>
                             </div>
                           </div>
@@ -1496,12 +1497,25 @@ export default function EventExamRoom() {
                   >
                     {/* Header câu hỏi: Số câu badge tròn + Nội dung + Nút gắn cờ Review */}
                     <div className="flex items-start justify-between gap-2.5">
-                      <div className="flex items-start gap-2.5">
+                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
                         <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center text-xs font-black shrink-0 mt-0.5">
                           {q.questionNumber}
                         </span>
-                        <div className="text-xs md:text-sm font-bold text-slate-900 leading-relaxed whitespace-pre-line">
-                          {parsedQ.prompt || `Câu hỏi số ${q.questionNumber}`}
+                        <div className="min-w-0 flex-1 space-y-1">
+                          {(parsedQ.type === 'TFNG' || parsedQ.type === 'YNNG') && (
+                            <span className={`inline-block text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border ${
+                              parsedQ.type === 'YNNG'
+                                ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                : 'bg-sky-50 text-sky-700 border-sky-200'
+                            }`}>
+                              {parsedQ.type === 'YNNG'
+                                ? 'YES / NO / NOT GIVEN (Theo quan điểm tác giả)'
+                                : 'TRUE / FALSE / NOT GIVEN (So với thông tin bài đọc)'}
+                            </span>
+                          )}
+                          <div className="text-xs md:text-sm font-bold text-slate-900 leading-relaxed whitespace-pre-line">
+                            {formatPromptBlanks(parsedQ.prompt) || `Câu hỏi số ${q.questionNumber}`}
+                          </div>
                         </div>
                       </div>
 

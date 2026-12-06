@@ -1822,67 +1822,67 @@
       "questions": [
         {
           "questionNumber": 1,
-          "questionText": "{\"prompt\": \"The London underground railway\\nThe problem:\\n• The [1] of London increased rapidly between 1800 and 1850\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
+          "questionText": "{\"prompt\": \"The London underground railway\\nThe problem:\\n• The [1] .................... of London increased rapidly between 1800 and 1850\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
           "correctAnswer": "population"
         },
         {
           "questionNumber": 2,
-          "questionText": "{\"prompt\": \"The London underground railway\\nThe proposed solution:\\n• Building the railway would make it possible to move people to better housing in the [2]\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
+          "questionText": "{\"prompt\": \"The London underground railway\\nThe proposed solution:\\n• Building the railway would make it possible to move people to better housing in the [2] ....................\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
           "correctAnswer": "suburbs"
         },
         {
           "questionNumber": 3,
-          "questionText": "{\"prompt\": \"The London underground railway\\nThe proposed solution:\\n• A number of [3] agreed with Pearson’s idea\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
+          "questionText": "{\"prompt\": \"The London underground railway\\nThe proposed solution:\\n• A number of [3] .................... agreed with Pearson’s idea\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
           "correctAnswer": "businessmen"
         },
         {
           "questionNumber": 4,
-          "questionText": "{\"prompt\": \"The London underground railway\\nThe proposed solution:\\n• The company initially had problems getting the [4] needed for the project\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
+          "questionText": "{\"prompt\": \"The London underground railway\\nThe proposed solution:\\n• The company initially had problems getting the [4] .................... needed for the project\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
           "correctAnswer": "funding"
         },
         {
           "questionNumber": 5,
-          "questionText": "{\"prompt\": \"The London underground railway\\nThe proposed solution:\\n• Negative articles about the project appeared in the [5]\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
+          "questionText": "{\"prompt\": \"The London underground railway\\nThe proposed solution:\\n• Negative articles about the project appeared in the [5] ....................\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
           "correctAnswer": "press"
         },
         {
           "questionNumber": 6,
-          "questionText": "{\"prompt\": \"The London underground railway\\nThe construction:\\n• With the completion of the brick arch, the tunnel was covered with [6]\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
+          "questionText": "{\"prompt\": \"The London underground railway\\nThe construction:\\n• With the completion of the brick arch, the tunnel was covered with [6] ....................\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
           "correctAnswer": "soil"
         },
         {
           "questionNumber": 7,
-          "questionText": "{\"prompt\": \"Other countries had built underground railways before the Metropolitan line opened.\", \"type\": \"TRUE_FALSE_NOT_GIVEN\", \"options\": {\"TRUE\": \"TRUE\", \"FALSE\": \"FALSE\", \"NOT GIVEN\": \"NOT GIVEN\"}}",
+          "questionText": "{\"prompt\": \"Other countries had built underground railways before the Metropolitan line opened.\", \"type\": \"TFNG\"}",
           "correctAnswer": "FALSE"
         },
         {
           "questionNumber": 8,
-          "questionText": "{\"prompt\": \"More people than predicted travelled on the Metropolitan line on the first day.\", \"type\": \"TRUE_FALSE_NOT_GIVEN\", \"options\": {\"TRUE\": \"TRUE\", \"FALSE\": \"FALSE\", \"NOT GIVEN\": \"NOT GIVEN\"}}",
+          "questionText": "{\"prompt\": \"More people than predicted travelled on the Metropolitan line on the first day.\", \"type\": \"TFNG\"}",
           "correctAnswer": "NOT GIVEN"
         },
         {
           "questionNumber": 9,
-          "questionText": "{\"prompt\": \"The use of ventilation shafts failed to prevent pollution in the tunnels.\", \"type\": \"TRUE_FALSE_NOT_GIVEN\", \"options\": {\"TRUE\": \"TRUE\", \"FALSE\": \"FALSE\", \"NOT GIVEN\": \"NOT GIVEN\"}}",
+          "questionText": "{\"prompt\": \"The use of ventilation shafts failed to prevent pollution in the tunnels.\", \"type\": \"TFNG\"}",
           "correctAnswer": "TRUE"
         },
         {
           "questionNumber": 10,
-          "questionText": "{\"prompt\": \"A different approach from the ‘cut and cover’ technique was required in London’s central area.\", \"type\": \"TRUE_FALSE_NOT_GIVEN\", \"options\": {\"TRUE\": \"TRUE\", \"FALSE\": \"FALSE\", \"NOT GIVEN\": \"NOT GIVEN\"}}",
+          "questionText": "{\"prompt\": \"A different approach from the ‘cut and cover’ technique was required in London’s central area.\", \"type\": \"TFNG\"}",
           "correctAnswer": "TRUE"
         },
         {
           "questionNumber": 11,
-          "questionText": "{\"prompt\": \"The windows on City & South London trains were at eye level.\", \"type\": \"TRUE_FALSE_NOT_GIVEN\", \"options\": {\"TRUE\": \"TRUE\", \"FALSE\": \"FALSE\", \"NOT GIVEN\": \"NOT GIVEN\"}}",
+          "questionText": "{\"prompt\": \"The windows on City & South London trains were at eye level.\", \"type\": \"TFNG\"}",
           "correctAnswer": "FALSE"
         },
         {
           "questionNumber": 12,
-          "questionText": "{\"prompt\": \"The City & South London Railway was a financial success.\", \"type\": \"TRUE_FALSE_NOT_GIVEN\", \"options\": {\"TRUE\": \"TRUE\", \"FALSE\": \"FALSE\", \"NOT GIVEN\": \"NOT GIVEN\"}}",
+          "questionText": "{\"prompt\": \"The City & South London Railway was a financial success.\", \"type\": \"TFNG\"}",
           "correctAnswer": "FALSE"
         },
         {
           "questionNumber": 13,
-          "questionText": "{\"prompt\": \"Trains on the ‘Tuppenny Tube’ nearly always ran on time.\", \"type\": \"TRUE_FALSE_NOT_GIVEN\", \"options\": {\"TRUE\": \"TRUE\", \"FALSE\": \"FALSE\", \"NOT GIVEN\": \"NOT GIVEN\"}}",
+          "questionText": "{\"prompt\": \"Trains on the ‘Tuppenny Tube’ nearly always ran on time.\", \"type\": \"TFNG\"}",
           "correctAnswer": "NOT GIVEN"
         },
         {
@@ -1907,92 +1907,92 @@
         },
         {
           "questionNumber": 18,
-          "questionText": "{\"prompt\": \"Roman amphitheatres:\\nThe amphitheatre of Arles, for example, was converted first into a [18]...\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
+          "questionText": "{\"prompt\": \"Roman amphitheatres:\\nThe amphitheatre of Arles, for example, was converted first into a [18] .......................\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
           "correctAnswer": "fortress"
         },
         {
           "questionNumber": 19,
-          "questionText": "{\"prompt\": \"Roman amphitheatres:\\n...then into a residential area and finally into an arena where spectators could watch [19].\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
+          "questionText": "{\"prompt\": \"Roman amphitheatres:\\n...then into a residential area and finally into an arena where spectators could watch [19] .....................\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
           "correctAnswer": "bullfights"
         },
         {
           "questionNumber": 20,
-          "questionText": "{\"prompt\": \"Roman amphitheatres:\\nMeanwhile, the arena in Verona, one of the oldest Roman amphitheatres, is famous today as a venue where [20] is performed.\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
+          "questionText": "{\"prompt\": \"Roman amphitheatres:\\nMeanwhile, the arena in Verona, one of the oldest Roman amphitheatres, is famous today as a venue where [20] .................... is performed.\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
           "correctAnswer": "opera"
         },
         {
           "questionNumber": 21,
-          "questionText": "{\"prompt\": \"Roman amphitheatres:\\nThe site of Lucca’s amphitheatre has also been used for many purposes over the centuries, including the storage of [21].\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
+          "questionText": "{\"prompt\": \"Roman amphitheatres:\\nThe site of Lucca’s amphitheatre has also been used for many purposes over the centuries, including the storage of [21] .....................\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
           "correctAnswer": "salt"
         },
         {
           "questionNumber": 22,
-          "questionText": "{\"prompt\": \"Roman amphitheatres:\\nIt is now a market square with [22] and homes incorporated into the remains of the Roman amphitheatre.\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
+          "questionText": "{\"prompt\": \"Roman amphitheatres:\\nIt is now a market square with [22] .................... and homes incorporated into the remains of the Roman amphitheatre.\\n(Choose ONE WORD ONLY from the passage)\", \"type\": \"FILL_IN_BLANK\"}",
           "correctAnswer": "shops"
         },
         {
           "questionNumber": 23,
-          "questionText": "{\"prompt\": \"When comparing twentieth-century stadiums to ancient amphitheatres in Section D, which TWO negative features does the writer mention? (Choose TWO letters A-E, Question 23 of 23-24 group)\", \"type\": \"MULTIPLE_CHOICE\", \"groupId\": \"READING_23_24\", \"groupStart\": 23, \"groupEnd\": 24, \"options\": {\"A\": \"They are less imaginatively designed.\", \"B\": \"They are less spacious.\", \"C\": \"They are in less convenient locations.\", \"D\": \"They are less versatile.\", \"E\": \"They are made of less durable materials.\"}}",
+          "questionText": "{\"prompt\": \"When comparing twentieth-century stadiums to ancient amphitheatres in Section D, which TWO negative features does the writer mention? (Choose TWO letters A-E)\", \"type\": \"MULTIPLE_CHOICE\", \"groupId\": \"READING_23_24\", \"groupStart\": 23, \"groupEnd\": 24, \"options\": {\"A\": \"They are less imaginatively designed.\", \"B\": \"They are less spacious.\", \"C\": \"They are in less convenient locations.\", \"D\": \"They are less versatile.\", \"E\": \"They are made of less durable materials.\"}}",
           "correctAnswer": "C"
         },
         {
           "questionNumber": 24,
-          "questionText": "{\"prompt\": \"When comparing twentieth-century stadiums to ancient amphitheatres in Section D, which TWO negative features does the writer mention? (Choose TWO letters A-E, Question 24 of 23-24 group)\", \"type\": \"MULTIPLE_CHOICE\", \"groupId\": \"READING_23_24\", \"groupStart\": 23, \"groupEnd\": 24, \"options\": {\"A\": \"They are less imaginatively designed.\", \"B\": \"They are less spacious.\", \"C\": \"They are in less convenient locations.\", \"D\": \"They are less versatile.\", \"E\": \"They are made of less durable materials.\"}}",
+          "questionText": "{\"prompt\": \"When comparing twentieth-century stadiums to ancient amphitheatres in Section D, which TWO negative features does the writer mention? (Choose TWO letters A-E)\", \"type\": \"MULTIPLE_CHOICE\", \"groupId\": \"READING_23_24\", \"groupStart\": 23, \"groupEnd\": 24, \"options\": {\"A\": \"They are less imaginatively designed.\", \"B\": \"They are less spacious.\", \"C\": \"They are in less convenient locations.\", \"D\": \"They are less versatile.\", \"E\": \"They are made of less durable materials.\"}}",
           "correctAnswer": "D"
         },
         {
           "questionNumber": 25,
-          "questionText": "{\"prompt\": \"Which TWO advantages of modern stadium design does the writer mention? (Choose TWO letters A-E, Question 25 of 25-26 group)\", \"type\": \"MULTIPLE_CHOICE\", \"groupId\": \"READING_25_26\", \"groupStart\": 25, \"groupEnd\": 26, \"options\": {\"A\": \"offering improved amenities for the enjoyment of sports events\", \"B\": \"bringing community life back into the city environment\", \"C\": \"facilitating research into solar and wind energy solutions\", \"D\": \"enabling local residents to reduce their consumption of electricity\", \"E\": \"providing a suitable site for the installation of renewable power generators\"}}",
+          "questionText": "{\"prompt\": \"Which TWO advantages of modern stadium design does the writer mention? (Choose TWO letters A-E)\", \"type\": \"MULTIPLE_CHOICE\", \"groupId\": \"READING_25_26\", \"groupStart\": 25, \"groupEnd\": 26, \"options\": {\"A\": \"offering improved amenities for the enjoyment of sports events\", \"B\": \"bringing community life back into the city environment\", \"C\": \"facilitating research into solar and wind energy solutions\", \"D\": \"enabling local residents to reduce their consumption of electricity\", \"E\": \"providing a suitable site for the installation of renewable power generators\"}}",
           "correctAnswer": "B"
         },
         {
           "questionNumber": 26,
-          "questionText": "{\"prompt\": \"Which TWO advantages of modern stadium design does the writer mention? (Choose TWO letters A-E, Question 26 of 25-26 group)\", \"type\": \"MULTIPLE_CHOICE\", \"groupId\": \"READING_25_26\", \"groupStart\": 25, \"groupEnd\": 26, \"options\": {\"A\": \"offering improved amenities for the enjoyment of sports events\", \"B\": \"bringing community life back into the city environment\", \"C\": \"facilitating research into solar and wind energy solutions\", \"D\": \"enabling local residents to reduce their consumption of electricity\", \"E\": \"providing a suitable site for the installation of renewable power generators\"}}",
+          "questionText": "{\"prompt\": \"Which TWO advantages of modern stadium design does the writer mention? (Choose TWO letters A-E)\", \"type\": \"MULTIPLE_CHOICE\", \"groupId\": \"READING_25_26\", \"groupStart\": 25, \"groupEnd\": 26, \"options\": {\"A\": \"offering improved amenities for the enjoyment of sports events\", \"B\": \"bringing community life back into the city environment\", \"C\": \"facilitating research into solar and wind energy solutions\", \"D\": \"enabling local residents to reduce their consumption of electricity\", \"E\": \"providing a suitable site for the installation of renewable power generators\"}}",
           "correctAnswer": "E"
         },
         {
           "questionNumber": 27,
-          "questionText": "{\"prompt\": \"The story behind the hunt for Charles II:\\nCharles II’s father was executed by the Parliamentarian forces in 1649. Charles II then formed a [27] with the Scots...\\n(Options: A: military innovation, B: large reward, C: widespread conspiracy, D: relative safety, E: new government, F: decisive victory, G: political debate, H: strategic alliance, I: popular solution, J: religious conviction)\", \"type\": \"MULTIPLE_CHOICE\", \"options\": {\"A\": \"military innovation\", \"B\": \"large reward\", \"C\": \"widespread conspiracy\", \"D\": \"relative safety\", \"E\": \"new government\", \"F\": \"decisive victory\", \"G\": \"political debate\", \"H\": \"strategic alliance\", \"I\": \"popular solution\", \"J\": \"religious conviction\"}}",
+          "questionText": "{\"prompt\": \"The story behind the hunt for Charles II:\\nCharles II’s father was executed by the Parliamentarian forces in 1649. Charles II then formed a [27] .................... with the Scots...\", \"type\": \"MULTIPLE_CHOICE\", \"options\": {\"A\": \"military innovation\", \"B\": \"large reward\", \"C\": \"widespread conspiracy\", \"D\": \"relative safety\", \"E\": \"new government\", \"F\": \"decisive victory\", \"G\": \"political debate\", \"H\": \"strategic alliance\", \"I\": \"popular solution\", \"J\": \"religious conviction\"}}",
           "correctAnswer": "H"
         },
         {
           "questionNumber": 28,
-          "questionText": "{\"prompt\": \"The story behind the hunt for Charles II:\\n...and in order to become King of Scots, he abandoned an important [28] that was held by his father and had contributed to his father’s death.\\n(Options: A: military innovation, B: large reward, C: widespread conspiracy, D: relative safety, E: new government, F: decisive victory, G: political debate, H: strategic alliance, I: popular solution, J: religious conviction)\", \"type\": \"MULTIPLE_CHOICE\", \"options\": {\"A\": \"military innovation\", \"B\": \"large reward\", \"C\": \"widespread conspiracy\", \"D\": \"relative safety\", \"E\": \"new government\", \"F\": \"decisive victory\", \"G\": \"political debate\", \"H\": \"strategic alliance\", \"I\": \"popular solution\", \"J\": \"religious conviction\"}}",
+          "questionText": "{\"prompt\": \"The story behind the hunt for Charles II:\\n...and in order to become King of Scots, he abandoned an important [28] .................... that was held by his father and had contributed to his father’s death.\", \"type\": \"MULTIPLE_CHOICE\", \"options\": {\"A\": \"military innovation\", \"B\": \"large reward\", \"C\": \"widespread conspiracy\", \"D\": \"relative safety\", \"E\": \"new government\", \"F\": \"decisive victory\", \"G\": \"political debate\", \"H\": \"strategic alliance\", \"I\": \"popular solution\", \"J\": \"religious conviction\"}}",
           "correctAnswer": "J"
         },
         {
           "questionNumber": 29,
-          "questionText": "{\"prompt\": \"The story behind the hunt for Charles II:\\nThe opposing sides then met outside Worcester in 1651. The battle led to a [29] for the Parliamentarians and Charles had to flee for his life.\\n(Options: A: military innovation, B: large reward, C: widespread conspiracy, D: relative safety, E: new government, F: decisive victory, G: political debate, H: strategic alliance, I: popular solution, J: religious conviction)\", \"type\": \"MULTIPLE_CHOICE\", \"options\": {\"A\": \"military innovation\", \"B\": \"large reward\", \"C\": \"widespread conspiracy\", \"D\": \"relative safety\", \"E\": \"new government\", \"F\": \"decisive victory\", \"G\": \"political debate\", \"H\": \"strategic alliance\", \"I\": \"popular solution\", \"J\": \"religious conviction\"}}",
+          "questionText": "{\"prompt\": \"The story behind the hunt for Charles II:\\nThe opposing sides then met outside Worcester in 1651. The battle led to a [29] .................... for the Parliamentarians and Charles had to flee for his life.\", \"type\": \"MULTIPLE_CHOICE\", \"options\": {\"A\": \"military innovation\", \"B\": \"large reward\", \"C\": \"widespread conspiracy\", \"D\": \"relative safety\", \"E\": \"new government\", \"F\": \"decisive victory\", \"G\": \"political debate\", \"H\": \"strategic alliance\", \"I\": \"popular solution\", \"J\": \"religious conviction\"}}",
           "correctAnswer": "F"
         },
         {
           "questionNumber": 30,
-          "questionText": "{\"prompt\": \"The story behind the hunt for Charles II:\\nA [30] was offered for Charles’s capture...\\n(Options: A: military innovation, B: large reward, C: widespread conspiracy, D: relative safety, E: new government, F: decisive victory, G: political debate, H: strategic alliance, I: popular solution, J: religious conviction)\", \"type\": \"MULTIPLE_CHOICE\", \"options\": {\"A\": \"military innovation\", \"B\": \"large reward\", \"C\": \"widespread conspiracy\", \"D\": \"relative safety\", \"E\": \"new government\", \"F\": \"decisive victory\", \"G\": \"political debate\", \"H\": \"strategic alliance\", \"I\": \"popular solution\", \"J\": \"religious conviction\"}}",
+          "questionText": "{\"prompt\": \"The story behind the hunt for Charles II:\\nA [30] .................... was offered for Charles’s capture...\", \"type\": \"MULTIPLE_CHOICE\", \"options\": {\"A\": \"military innovation\", \"B\": \"large reward\", \"C\": \"widespread conspiracy\", \"D\": \"relative safety\", \"E\": \"new government\", \"F\": \"decisive victory\", \"G\": \"political debate\", \"H\": \"strategic alliance\", \"I\": \"popular solution\", \"J\": \"religious conviction\"}}",
           "correctAnswer": "B"
         },
         {
           "questionNumber": 31,
-          "questionText": "{\"prompt\": \"The story behind the hunt for Charles II:\\n...but after six weeks spent in hiding, he eventually managed to reach the [31] of continental Europe.\\n(Options: A: military innovation, B: large reward, C: widespread conspiracy, D: relative safety, E: new government, F: decisive victory, G: political debate, H: strategic alliance, I: popular solution, J: religious conviction)\", \"type\": \"MULTIPLE_CHOICE\", \"options\": {\"A\": \"military innovation\", \"B\": \"large reward\", \"C\": \"widespread conspiracy\", \"D\": \"relative safety\", \"E\": \"new government\", \"F\": \"decisive victory\", \"G\": \"political debate\", \"H\": \"strategic alliance\", \"I\": \"popular solution\", \"J\": \"religious conviction\"}}",
+          "questionText": "{\"prompt\": \"The story behind the hunt for Charles II:\\n...but after six weeks spent in hiding, he eventually managed to reach the [31] .................... of continental Europe.\", \"type\": \"MULTIPLE_CHOICE\", \"options\": {\"A\": \"military innovation\", \"B\": \"large reward\", \"C\": \"widespread conspiracy\", \"D\": \"relative safety\", \"E\": \"new government\", \"F\": \"decisive victory\", \"G\": \"political debate\", \"H\": \"strategic alliance\", \"I\": \"popular solution\", \"J\": \"religious conviction\"}}",
           "correctAnswer": "D"
         },
         {
           "questionNumber": 32,
-          "questionText": "{\"prompt\": \"Charles chose Pepys for the task because he considered him to be trustworthy.\", \"type\": \"YES_NO_NOT_GIVEN\", \"options\": {\"YES\": \"YES\", \"NO\": \"NO\", \"NOT GIVEN\": \"NOT GIVEN\"}}",
+          "questionText": "{\"prompt\": \"Charles chose Pepys for the task because he considered him to be trustworthy.\", \"type\": \"YNNG\"}",
           "correctAnswer": "NOT GIVEN"
         },
         {
           "questionNumber": 33,
-          "questionText": "{\"prompt\": \"Charles’s personal recollection of the escape lacked sufficient detail.\", \"type\": \"YES_NO_NOT_GIVEN\", \"options\": {\"YES\": \"YES\", \"NO\": \"NO\", \"NOT GIVEN\": \"NOT GIVEN\"}}",
+          "questionText": "{\"prompt\": \"Charles’s personal recollection of the escape lacked sufficient detail.\", \"type\": \"YNNG\"}",
           "correctAnswer": "NO"
         },
         {
           "questionNumber": 34,
-          "questionText": "{\"prompt\": \"Charles indicated to Pepys that he had planned his escape before the battle.\", \"type\": \"YES_NO_NOT_GIVEN\", \"options\": {\"YES\": \"YES\", \"NO\": \"NO\", \"NOT GIVEN\": \"NOT GIVEN\"}}",
+          "questionText": "{\"prompt\": \"Charles indicated to Pepys that he had planned his escape before the battle.\", \"type\": \"YNNG\"}",
           "correctAnswer": "NO"
         },
         {
           "questionNumber": 35,
-          "questionText": "{\"prompt\": \"The inclusion of Charles’s account is a positive aspect of the book.\", \"type\": \"YES_NO_NOT_GIVEN\", \"options\": {\"YES\": \"YES\", \"NO\": \"NO\", \"NOT GIVEN\": \"NOT GIVEN\"}}",
+          "questionText": "{\"prompt\": \"The inclusion of Charles’s account is a positive aspect of the book.\", \"type\": \"YNNG\"}",
           "correctAnswer": "YES"
         },
         {
