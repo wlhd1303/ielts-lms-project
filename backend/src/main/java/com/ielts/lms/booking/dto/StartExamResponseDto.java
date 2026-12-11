@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @Data
 @Builder
@@ -24,6 +25,8 @@ public class StartExamResponseDto {
     private LocalDateTime startedAt;
     private LocalDateTime deadline;
     private Long remainingSeconds;
+    private LocalDateTime serverTime;
+    private Map<String, String> savedAnswers;
 
     private String pdfUrl;
     private String audioUrl;

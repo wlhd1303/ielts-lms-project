@@ -99,6 +99,17 @@ public class TestEventController {
     }
 
     /**
+     * Học viên tự động lưu nháp đáp án trong lúc làm bài
+     */
+    @PostMapping("/shifts/{shiftId}/save-draft")
+    public ResponseEntity<Map<String, Object>> saveExamDraft(
+            @PathVariable Long shiftId,
+            @RequestBody(required = false) com.ielts.lms.booking.dto.SubmitEventExamDto dto) {
+        User currentUser = userService.getMyProfile();
+        return ResponseEntity.ok(examService.saveExamDraft(shiftId, dto, currentUser));
+    }
+
+    /**
      * Học viên nộp bài thi -> Tự động chấm điểm và quy đổi Band Score IELTS
      */
     @PostMapping("/shifts/{shiftId}/submit-exam")

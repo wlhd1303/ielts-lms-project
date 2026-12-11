@@ -1,4 +1,4 @@
-import axiosClient from './axiosClient';
+import axiosClient, { getBackendBaseUrl } from './axiosClient';
 
 export interface AvailableSlot {
   startTime: string;
@@ -169,6 +169,8 @@ export interface StartExamResponse {
   startedAt: string;
   deadline: string;
   remainingSeconds: number;
+  serverTime?: string;
+  savedAnswers?: Record<string, string>;
   pdfUrl?: string;
   audioUrl?: string;
   passageText?: string;
@@ -423,9 +425,40 @@ export const bookingService = {
     return res.data || res;
   },
 
+  saveExamDraft: async (
+    shiftId: number,
+    answers: Record<string, string>
+  ): Promise<{ saved: boolean; status: string; savedCount: number; serverTime?: string }> => {
+    const res: any = await axiosClient.post(`/api/booking/events/shifts/${shiftId}/save-draft`, { answers });
+    return res?.data || res;
+  },
+
+  flushExamDraftKeepalive: (shiftId: number, answers: Record<string, string>): void => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token || token === 'undefined' || token === 'null' || !token.trim()) return;
+      const url = `${getBackendBaseUrl()}/api/booking/events/shifts/${shiftId}/save-draft`;
+      fetch(url, {
+        method: 'POST',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ answers }),
+      }).catch(() => {});
+    } catch {
+      // ignore keepalive errors
+    }
+  },
+
   submitExam: async (shiftId: number, answers: Record<string, string>): Promise<ExamSubmissionResult> => {
     const res: any = await axiosClient.post(`/api/booking/events/shifts/${shiftId}/submit-exam`, { answers });
-    return res.data || res;
+    const out = res?.data || res;
+    if (!out || typeof out.registrationId !== 'number') {
+      throw new Error('Phản hồi nộp bài chưa hợp lệ từ máy chủ, vui lòng thử lại.');
+    }
+    return out;
   },
 
   getMyExamResult: async (regId: number): Promise<ExamSubmissionResult> => {

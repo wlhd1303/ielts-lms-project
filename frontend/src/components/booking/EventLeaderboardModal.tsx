@@ -138,7 +138,7 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
       <div className="bg-white w-full max-w-4xl h-[92vh] max-h-[850px] rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-slate-200">
         
         {/* HEADER MODAL */}
-        <div className="p-4 md:p-5 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex items-center justify-between shrink-0 border-b border-indigo-900/50 shadow-md">
+        <div className="p-4 md:p-5 bg-slate-900 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex items-center justify-between shrink-0 border-b border-indigo-900/50 shadow-md">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 md:w-12 md:h-12 rounded-2xl bg-amber-400/20 border border-amber-400/30 flex items-center justify-center text-xl md:text-2xl shadow-inner">
               🏆
@@ -583,7 +583,7 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
 
         {/* THANH GHIM VỊ TRÍ CỦA TÔI (STICKY MY RANK BAR) */}
         {data?.myRank && data.isPublic && (
-          <div className="p-3 bg-gradient-to-r from-indigo-900 to-slate-900 text-white flex items-center justify-between px-4 md:px-6 shrink-0 border-t border-indigo-800 shadow-lg">
+          <div className="p-3 bg-indigo-950 bg-gradient-to-r from-indigo-900 to-slate-900 text-white flex items-center justify-between px-4 md:px-6 shrink-0 border-t border-indigo-800 shadow-lg">
             <div className="flex items-center gap-3">
               <span className="text-2xl">📌</span>
               <div>

@@ -383,4 +383,200 @@ class TestEventExamServiceTest {
         assertThat(testShift.getEventDate()).isEqualTo(testEvent.getEventDate());
         assertThat(testShift.getExamFormat()).isEqualTo(testEvent.getExamFormat());
     }
+
+    @Test
+    @DisplayName("Lưu nháp đáp án lưu vào DB và chặn ghi đè rỗng lên dữ liệu đã lưu")
+    void testSaveExamDraft_PersistsAnswersAndRejectsEmptyWipe() {
+        testRegistration.setExamStartedAt(Timestamp.valueOf(LocalDateTime.now(TestEventExamService.VN_ZONE).minusMinutes(10)));
+        testRegistration.setStatus("IN_PROGRESS");
+
+        when(shiftRepository.findById(10L)).thenReturn(Optional.of(testShift));
+        when(registrationRepository.findByShiftIdAndUserId(10L, 100L)).thenReturn(Optional.of(testRegistration));
+        when(registrationRepository.save(any(TestEventRegistration.class))).thenAnswer(i -> i.getArgument(0));
+
+        SubmitEventExamDto draft1 = new SubmitEventExamDto();
+        draft1.setAnswers(Map.of("READING_1", "TRUE", "READING_2", "B"));
+
+        Map<String, Object> res1 = examService.saveExamDraft(10L, draft1, testStudent);
+        assertThat(res1.get("saved")).isEqualTo(true);
+        assertThat(res1.get("savedCount")).isEqualTo(2);
+        assertThat(testRegistration.getStudentAnswers()).contains("READING_1", "TRUE", "READING_2", "B");
+
+        // Thử gửi bản nháp rỗng -> không được xóa trắng đáp án đã lưu trong DB
+        SubmitEventExamDto emptyDraft = new SubmitEventExamDto();
+        emptyDraft.setAnswers(Map.of("READING_1", "   "));
+
+        Map<String, Object> res2 = examService.saveExamDraft(10L, emptyDraft, testStudent);
+        assertThat(res2.get("saved")).isEqualTo(true);
+        assertThat(res2.get("savedCount")).isEqualTo(2);
+        assertThat(testRegistration.getStudentAnswers()).contains("READING_1", "TRUE", "READING_2", "B");
+        verify(registrationRepository, times(1)).save(testRegistration);
+    }
+
+    @Test
+    @DisplayName("startExam khi resume trả về savedAnswers và serverTime từ DB")
+    void testStartExam_ReturnsSavedAnswersOnResume() {
+        testEvent.setEventDate(LocalDate.now(TestEventExamService.VN_ZONE));
+        testShift.setStartTime("00:00");
+        testShift.setEndTime("23:59");
+        testRegistration.setStatus("IN_PROGRESS");
+        testRegistration.setExamStartedAt(Timestamp.valueOf(LocalDateTime.now(TestEventExamService.VN_ZONE).minusMinutes(15)));
+        testRegistration.setStudentAnswers("{\"READING_1\":\"TRUE\",\"READING_3\":\"FALSE\"}");
+
+        TestEventQuestion q1 = new TestEventQuestion();
+        q1.setSkill("READING");
+        q1.setQuestionNumber(1);
+        q1.setQuestionText("Q1");
+
+        when(shiftRepository.findById(10L)).thenReturn(Optional.of(testShift));
+        when(registrationRepository.findByShiftIdAndUserId(10L, 100L)).thenReturn(Optional.of(testRegistration));
+        when(questionRepository.findByTestEventIdOrderBySkillAscQuestionNumberAsc(1L)).thenReturn(List.of(q1));
+
+        StartExamResponseDto res = examService.startExam(10L, testStudent);
+
+        assertThat(res.getServerTime()).isNotNull();
+        assertThat(res.getSavedAnswers()).containsEntry("READING_1", "TRUE");
+        assertThat(res.getSavedAnswers()).containsEntry("READING_3", "FALSE");
+    }
+
+    @Test
+    @DisplayName("autoFinalizeExpiredExam tự động chấm điểm dựa trên đáp án nháp đã lưu")
+    void testAutoFinalizeExpiredExam_GradesSavedDraftAnswers() {
+        testRegistration.setExamStartedAt(Timestamp.valueOf(LocalDateTime.now(TestEventExamService.VN_ZONE).minusMinutes(65)));
+        testRegistration.setStatus("IN_PROGRESS");
+        testRegistration.setStudentAnswers("{\"READING_1\":\"TRUE\",\"READING_2\":\"NOT GIVEN\"}");
+
+        TestEventQuestion q1 = new TestEventQuestion();
+        q1.setSkill("READING");
+        q1.setQuestionNumber(1);
+        q1.setCorrectAnswer("TRUE");
+
+        TestEventQuestion q2 = new TestEventQuestion();
+        q2.setSkill("READING");
+        q2.setQuestionNumber(2);
+        q2.setCorrectAnswer("FALSE");
+
+        when(questionRepository.findByTestEventIdOrderBySkillAscQuestionNumberAsc(1L)).thenReturn(List.of(q1, q2));
+
+        examService.autoFinalizeExpiredExam(testRegistration, testEvent, testShift);
+
+        assertThat(testRegistration.getStatus()).isEqualTo("ATTENDED");
+        assertThat(testRegistration.getExamSubmittedAt()).isNotNull();
+        assertThat(testRegistration.getAutoFinalized()).isTrue();
+        assertThat(testRegistration.getReadingCorrectCount()).isEqualTo(1);
+        verify(registrationRepository).save(testRegistration);
+    }
+
+    @Test
+    @DisplayName("submitExam cứu bài nộp trễ 1 lần trong cửa sổ ân hạn 15 phút, ẩn reviewDetails trước rescue và không ghi đè đáp án cũ")
+    void testSubmitExam_RescuesAnswersAfterEmptyAutoFinalizeWithinGraceWindow() {
+        LocalDateTime nowVn = LocalDateTime.now(TestEventExamService.VN_ZONE);
+        testEvent.setAllowReview(true);
+        testRegistration.setExamStartedAt(Timestamp.valueOf(nowVn.minusMinutes(65)));
+        testRegistration.setExamSubmittedAt(Timestamp.valueOf(nowVn.minusMinutes(3)));
+        testRegistration.setAutoFinalized(true);
+        testRegistration.setStatus("ATTENDED");
+        testRegistration.setStudentAnswers("{\"READING_1\":\"FALSE\"}");
+        testRegistration.setReadingCorrectCount(0);
+
+        TestEventQuestion q1 = new TestEventQuestion();
+        q1.setSkill("READING");
+        q1.setQuestionNumber(1);
+        q1.setCorrectAnswer("TRUE");
+
+        TestEventQuestion q2 = new TestEventQuestion();
+        q2.setSkill("READING");
+        q2.setQuestionNumber(2);
+        q2.setCorrectAnswer("centre/center");
+
+        when(registrationRepository.findById(200L)).thenReturn(Optional.of(testRegistration));
+        when(shiftRepository.findById(10L)).thenReturn(Optional.of(testShift));
+        when(registrationRepository.findByShiftIdAndUserId(10L, 100L)).thenReturn(Optional.of(testRegistration));
+        when(questionRepository.findByTestEventIdOrderBySkillAscQuestionNumberAsc(1L)).thenReturn(List.of(q1, q2));
+
+        // Trước khi rescue trong cửa sổ ân hạn: học viên không được xem reviewDetails (chống soi đáp án)
+        ExamSubmissionResultDto hiddenReviewResult = examService.getMyExamResult(200L, testStudent);
+        assertThat(hiddenReviewResult.getAllowReview()).isFalse();
+        assertThat(hiddenReviewResult.getReviewDetails()).isNull();
+
+        // Rescue 1 lần: READING_1 đã có "FALSE" nên KHÔNG bị ghi đè thành "TRUE"; READING_2 trống nên được điền "center"
+        SubmitEventExamDto submitDto = new SubmitEventExamDto();
+        submitDto.setAnswers(Map.of(
+                "READING_1", "TRUE",
+                "READING_2", "center"
+        ));
+
+        ExamSubmissionResultDto rescued = examService.submitExam(10L, submitDto, testStudent);
+
+        assertThat(rescued).isNotNull();
+        assertThat(rescued.getReadingCorrectCount()).isEqualTo(1);
+        assertThat(rescued.getAllowReview()).isTrue();
+        assertThat(rescued.getReviewDetails()).hasSize(2);
+        assertThat(testRegistration.getAutoFinalized()).isFalse();
+        assertThat(testRegistration.getReadingCorrectCount()).isEqualTo(1);
+        assertThat(testRegistration.getStudentAnswers()).contains("\"READING_1\":\"FALSE\"", "\"READING_2\":\"center\"");
+        verify(registrationRepository).save(testRegistration);
+    }
+
+    @Test
+    @DisplayName("Bài nộp thủ công sớm (autoFinalized=false) KHÔNG thể bị ghi đè khi gọi submitExam lần 2")
+    void testSubmitExam_ManualEarlySubmitCannotBeOverwritten() {
+        LocalDateTime nowVn = LocalDateTime.now(TestEventExamService.VN_ZONE);
+        testEvent.setAllowReview(true);
+        testRegistration.setExamStartedAt(Timestamp.valueOf(nowVn.minusMinutes(20)));
+        testRegistration.setExamSubmittedAt(Timestamp.valueOf(nowVn.minusMinutes(5)));
+        testRegistration.setAutoFinalized(false);
+        testRegistration.setStatus("ATTENDED");
+        testRegistration.setStudentAnswers("{\"READING_1\":\"FALSE\"}");
+        testRegistration.setReadingCorrectCount(0);
+
+        when(shiftRepository.findById(10L)).thenReturn(Optional.of(testShift));
+        when(registrationRepository.findByShiftIdAndUserId(10L, 100L)).thenReturn(Optional.of(testRegistration));
+        when(registrationRepository.findById(200L)).thenReturn(Optional.of(testRegistration));
+        when(questionRepository.findByTestEventIdOrderBySkillAscQuestionNumberAsc(1L)).thenReturn(List.of());
+
+        SubmitEventExamDto secondAttempt = new SubmitEventExamDto();
+        secondAttempt.setAnswers(Map.of("READING_1", "TRUE", "READING_2", "TRUE"));
+
+        ExamSubmissionResultDto result = examService.submitExam(10L, secondAttempt, testStudent);
+
+        assertThat(result.getReadingCorrectCount()).isEqualTo(0);
+        assertThat(testRegistration.getStudentAnswers()).isEqualTo("{\"READING_1\":\"FALSE\"}");
+        verify(registrationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("submitExam quá hạn ân hạn (> duration + 15p) khi chưa nộp chỉ chấm bản nháp đã lưu")
+    void testSubmitExam_LateBeyondGraceWindowGradesOnlySavedDraft() {
+        LocalDateTime nowVn = LocalDateTime.now(TestEventExamService.VN_ZONE);
+        testRegistration.setExamStartedAt(Timestamp.valueOf(nowVn.minusMinutes(120))); // quá 60 + 15 phút
+        testRegistration.setExamSubmittedAt(null);
+        testRegistration.setStatus("IN_PROGRESS");
+        testRegistration.setStudentAnswers("{\"READING_1\":\"TRUE\"}");
+
+        TestEventQuestion q1 = new TestEventQuestion();
+        q1.setSkill("READING");
+        q1.setQuestionNumber(1);
+        q1.setCorrectAnswer("TRUE");
+
+        TestEventQuestion q2 = new TestEventQuestion();
+        q2.setSkill("READING");
+        q2.setQuestionNumber(2);
+        q2.setCorrectAnswer("FALSE");
+
+        when(shiftRepository.findById(10L)).thenReturn(Optional.of(testShift));
+        when(registrationRepository.findByShiftIdAndUserId(10L, 100L)).thenReturn(Optional.of(testRegistration));
+        when(questionRepository.findByTestEventIdOrderBySkillAscQuestionNumberAsc(1L)).thenReturn(List.of(q1, q2));
+
+        SubmitEventExamDto lateDto = new SubmitEventExamDto();
+        lateDto.setAnswers(Map.of("READING_1", "TRUE", "READING_2", "FALSE"));
+
+        ExamSubmissionResultDto result = examService.submitExam(10L, lateDto, testStudent);
+
+        assertThat(result.getReadingCorrectCount()).isEqualTo(1);
+        assertThat(testRegistration.getReadingCorrectCount()).isEqualTo(1);
+        assertThat(testRegistration.getAutoFinalized()).isFalse();
+        assertThat(testRegistration.getStudentAnswers()).doesNotContain("READING_2");
+        verify(registrationRepository).save(testRegistration);
+    }
 }

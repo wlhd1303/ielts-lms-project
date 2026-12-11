@@ -48,15 +48,25 @@ const getGoogleDriveEmbedUrl = (url: string) => {
   return url;
 };
 
+const getInitialPdfScale = (): number => {
+  if (typeof window === 'undefined') return 1.15;
+  if (window.innerWidth < 640) return 0.65;
+  if (window.innerWidth < 1024) return 0.9;
+  return 1.15;
+};
+
 export default function InteractivePdfViewer({ pdfUrl, storageKey }: InteractivePdfViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const touchDetectTimerRef = useRef<number | null>(null);
+  const pendingSelectionRangeRef = useRef<Range | null>(null);
   const [viewMode, setViewMode] = useState<'interactive' | 'drive'>('interactive');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [numPages, setNumPages] = useState<number>(0);
-  const [scale, setScale] = useState<number>(1.15); // Zoom scale
+  const [scale, setScale] = useState<number>(() => getInitialPdfScale()); // Zoom scale
   const [renderedPages, setRenderedPages] = useState<number[]>([]);
   const [floatingMenu, setFloatingMenu] = useState<FloatingMenuPosition>({ x: 0, y: 0, visible: false });
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
 
   // Quản lý danh sách các vệt highlight dưới dạng Bounding Box overlay
   const [highlights, setHighlights] = useState<PdfHighlightGroup[]>(() => {
@@ -175,16 +185,18 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
     [scale]
   );
 
-  // Xử lý khi bôi đen chuột để hiện Floating Toolbar
-  const handleMouseUp = () => {
+  // Xử lý khi bôi đen chuột/cảm ứng để hiện Toolbar Highlight
+  const detectPdfSelection = useCallback(() => {
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+      pendingSelectionRangeRef.current = null;
       setFloatingMenu((prev) => ({ ...prev, visible: false }));
       return;
     }
 
     const text = selection.toString().trim();
     if (text.length === 0) {
+      pendingSelectionRangeRef.current = null;
       setFloatingMenu((prev) => ({ ...prev, visible: false }));
       return;
     }
@@ -193,10 +205,12 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
     const range = selection.getRangeAt(0);
     const startNode = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
     if (!containerRef.current?.contains(startNode)) {
+      pendingSelectionRangeRef.current = null;
       setFloatingMenu((prev) => ({ ...prev, visible: false }));
       return;
     }
 
+    pendingSelectionRangeRef.current = range.cloneRange();
     const rect = range.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
       setFloatingMenu({
@@ -205,15 +219,37 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
         visible: true,
       });
     }
+  }, []);
+
+  const handleMouseUp = () => {
+    detectPdfSelection();
   };
+
+  const handleTouchEnd = () => {
+    if (touchDetectTimerRef.current !== null) {
+      window.clearTimeout(touchDetectTimerRef.current);
+    }
+    touchDetectTimerRef.current = window.setTimeout(() => {
+      detectPdfSelection();
+    }, 120);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (touchDetectTimerRef.current !== null) {
+        window.clearTimeout(touchDetectTimerRef.current);
+      }
+    };
+  }, []);
 
   // Áp dụng Highlight vàng chuẩn xác bằng Bounding Box Overlays
   const applyHighlight = useCallback(() => {
     const selection = window.getSelection();
-    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
+    const hasLiveSelection = selection && selection.rangeCount > 0 && !selection.isCollapsed;
+    const range = hasLiveSelection ? selection.getRangeAt(0) : pendingSelectionRangeRef.current;
+    if (!range || range.collapsed) return;
 
-    const range = selection.getRangeAt(0);
-    const text = selection.toString().trim();
+    const text = (hasLiveSelection ? selection.toString() : range.toString()).trim();
     if (!text) return;
 
     // Lấy toàn bộ bounding rects của các dòng văn bản được chọn
@@ -286,7 +322,8 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
       });
     }
 
-    selection.removeAllRanges();
+    selection?.removeAllRanges();
+    pendingSelectionRangeRef.current = null;
     setFloatingMenu((prev) => ({ ...prev, visible: false }));
   }, [storageKey]);
 
@@ -330,18 +367,23 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [applyHighlight]);
 
-  // Xóa toàn bộ highlight trên tài liệu
-  const clearAllHighlights = () => {
-    if (highlights.length === 0) return;
-    if (!window.confirm('Bạn có chắc chắn muốn xóa toàn bộ các đoạn highlight trên tài liệu PDF?')) return;
+  // Xóa toàn bộ highlight trên tài liệu (2-tap inline confirm, không dùng window.confirm)
+  const executeClearAllHighlights = () => {
     setHighlights([]);
     if (storageKey) {
       try {
         localStorage.removeItem(storageKey);
       } catch (err) {}
     }
+    setConfirmClearAll(false);
     setFloatingMenu((prev) => ({ ...prev, visible: false }));
   };
+
+  useEffect(() => {
+    if (!confirmClearAll) return;
+    const t = window.setTimeout(() => setConfirmClearAll(false), 5000);
+    return () => window.clearTimeout(t);
+  }, [confirmClearAll]);
 
   return (
     <div className="relative w-full h-full flex flex-col bg-slate-800 select-none overflow-hidden">
@@ -407,6 +449,8 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
       {floatingMenu.visible && (
         <div
           style={{ left: `${floatingMenu.x}px`, top: `${floatingMenu.y}px` }}
+          onMouseDown={(e) => e.preventDefault()}
+          onTouchStart={(e) => e.preventDefault()}
           className="fixed z-50 -translate-x-1/2 flex items-center gap-1 bg-slate-900/95 backdrop-blur-md text-white px-2 py-1 rounded-xl shadow-2xl border border-slate-700 text-xs animate-in fade-in zoom-in-95 duration-150"
         >
           <button
@@ -427,11 +471,12 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
       )}
 
       {/* Top Toolbar: Điều khiển Chế độ xem, Zoom, Số trang, Xóa highlight */}
-      <div className="h-11 px-4 bg-slate-900/90 backdrop-blur-md border-b border-slate-700/80 flex items-center justify-between gap-3 shrink-0 text-white z-10">
-        <div className="flex items-center gap-2.5">
+      <div className="min-h-11 py-1.5 px-2.5 sm:px-4 bg-slate-900/90 backdrop-blur-md border-b border-slate-700/80 flex items-center justify-between gap-1.5 flex-wrap shrink-0 text-white z-10">
+        <div className="flex items-center gap-2 flex-wrap">
           {/* Chuyển đổi giữa Chế độ Highlight và Chế độ Drive Preview */}
           <div className="flex items-center bg-slate-800 p-0.5 rounded-lg border border-slate-700 text-[11px]">
             <button
+              type="button"
               onClick={() => setViewMode('interactive')}
               className={`px-2.5 py-1 rounded-md font-bold transition-all cursor-pointer ${
                 viewMode === 'interactive'
@@ -443,6 +488,7 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
               🖍️ Highlight PDF
             </button>
             <button
+              type="button"
               onClick={() => setViewMode('drive')}
               className={`px-2.5 py-1 rounded-md font-bold transition-all cursor-pointer ${
                 viewMode === 'drive'
@@ -455,6 +501,18 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
             </button>
           </div>
 
+          {viewMode === 'interactive' && floatingMenu.visible && (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onTouchStart={(e) => e.preventDefault()}
+              onClick={applyHighlight}
+              className="px-2.5 py-1 bg-amber-400 hover:bg-amber-300 text-slate-900 rounded-lg text-[11px] font-black transition-all cursor-pointer shadow-sm"
+            >
+              🖍️ Highlight đoạn đã chọn
+            </button>
+          )}
+
           {viewMode === 'interactive' && highlightCount > 0 && (
             <span className="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full font-bold hidden sm:inline-block">
               {highlightCount} đoạn highlight
@@ -462,13 +520,14 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 flex-wrap">
           {viewMode === 'interactive' && (
             <>
               {/* Zoom controls */}
               <div className="flex items-center bg-slate-800 rounded-lg p-0.5 border border-slate-700 text-xs">
                 <button
-                  onClick={() => setScale((s) => Math.max(0.7, Number((s - 0.15).toFixed(2))))}
+                  type="button"
+                  onClick={() => setScale((s) => Math.max(0.5, Number((s - 0.15).toFixed(2))))}
                   className="px-2 py-1 text-slate-300 hover:text-white hover:bg-slate-700 rounded-md transition-colors cursor-pointer font-bold"
                   title="Thu nhỏ"
                 >
@@ -478,6 +537,7 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
                   {Math.round(scale * 100)}%
                 </span>
                 <button
+                  type="button"
                   onClick={() => setScale((s) => Math.min(2.0, Number((s + 0.15).toFixed(2))))}
                   className="px-2 py-1 text-slate-300 hover:text-white hover:bg-slate-700 rounded-md transition-colors cursor-pointer font-bold"
                   title="Phóng to"
@@ -485,22 +545,42 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
                   +
                 </button>
                 <button
-                  onClick={() => setScale(1.15)}
+                  type="button"
+                  onClick={() => setScale(getInitialPdfScale())}
                   className="px-2 py-1 text-[10px] text-slate-400 hover:text-white hover:bg-slate-700 rounded-md transition-colors cursor-pointer border-l border-slate-700"
-                  title="Đặt lại 115%"
+                  title="Đặt lại tỷ lệ mặc định"
                 >
                   Reset
                 </button>
               </div>
 
-              {/* Xóa toàn bộ highlight */}
-              {highlightCount > 0 && (
+              {/* Xóa toàn bộ highlight (2-tap inline confirm) */}
+              {highlightCount > 0 && !confirmClearAll && (
                 <button
-                  onClick={clearAllHighlights}
+                  type="button"
+                  onClick={() => setConfirmClearAll(true)}
                   className="px-2 py-1 text-[11px] font-bold text-rose-300 hover:text-white hover:bg-rose-900/40 border border-rose-800/60 rounded-lg transition-all cursor-pointer"
                 >
                   🧹 Xóa Highlight ({highlightCount})
                 </button>
+              )}
+              {highlightCount > 0 && confirmClearAll && (
+                <div className="flex items-center gap-1 bg-rose-950/90 border border-rose-600 px-1.5 py-0.5 rounded-lg text-[11px]">
+                  <button
+                    type="button"
+                    onClick={executeClearAllHighlights}
+                    className="px-2 py-0.5 bg-rose-600 hover:bg-rose-500 text-white font-black rounded cursor-pointer"
+                  >
+                    Xác nhận xóa ({highlightCount})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearAll(false)}
+                    className="px-1.5 py-0.5 text-slate-300 hover:text-white font-bold cursor-pointer"
+                  >
+                    Hủy
+                  </button>
+                </div>
               )}
             </>
           )}
@@ -521,7 +601,7 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
 
       {/* Hiển thị PDF theo chế độ được chọn */}
       {viewMode === 'drive' ? (
-        <div className="flex-1 w-full h-full bg-slate-900">
+        <div className="flex-1 min-h-0 w-full h-full bg-slate-900">
           <iframe
             src={getGoogleDriveEmbedUrl(pdfUrl)}
             className="w-full h-full border-none"
@@ -534,8 +614,9 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
         <div
           ref={containerRef}
           onMouseUp={handleMouseUp}
+          onTouchEnd={handleTouchEnd}
           onClick={handleContainerClick}
-          className="flex-1 overflow-y-auto p-4 custom-scrollbar select-text bg-slate-900/60 flex flex-col items-center"
+          className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 custom-scrollbar select-text bg-slate-900/60 flex flex-col items-center"
         >
           {loading && (
             <div className="my-auto flex flex-col items-center justify-center p-8 text-center text-slate-300">

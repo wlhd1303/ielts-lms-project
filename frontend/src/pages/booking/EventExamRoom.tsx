@@ -53,7 +53,7 @@ export default function EventExamRoom() {
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
 
   // Tab hiển thị tối ưu cho giao diện Mobile & Tablet (< lg)
-  const [mobileTab, setMobileTab] = useState<'content' | 'questions' | 'navigator'>('content');
+  const [mobileTab, setMobileTab] = useState<'content' | 'questions' | 'split' | 'navigator'>('content');
   const [activeQuestionNum, setActiveQuestionNum] = useState<number | null>(null);
 
   // Kết quả nộp bài
@@ -61,11 +61,50 @@ export default function EventExamRoom() {
   const [showReview, setShowReview] = useState(false);
   const [showLeaderboardModal, setShowLeaderboardModal] = useState(false);
 
-  // Local storage auto-save keys (scop theo registrationId để tránh xung đột tài khoản)
-  const regId = accessStatus?.registrationId || examData?.registrationId;
-  const storageKey = regId ? `event_exam_draft_reg_${regId}` : `event_exam_draft_${shiftIdNum}`;
-  const stageKey = regId ? `event_exam_stage_reg_${regId}` : `event_exam_stage_${shiftIdNum}`;
-  const pdfHighlightKey = regId ? `event_pdf_hl_reg_${regId}` : `event_pdf_hl_${shiftIdNum}`;
+  // 2-tier Auto-Save & Wall-Clock Deadline Refs/State
+  const answersRef = useRef<Record<string, string>>({});
+  const regIdRef = useRef<number | undefined>(undefined);
+  const isDirtyRef = useRef(false);
+  const submittingRef = useRef(false);
+  const storageBlockedRef = useRef(false);
+  const draftSaveTimerRef = useRef<number | null>(null);
+  const deadlineLocalMsRef = useRef<number | null>(null);
+  const autoSubmitTriggeredRef = useRef(false);
+
+  const [saveStatus, setSaveStatus] = useState<
+    'idle' | 'saving' | 'saved_server' | 'saved_local_only' | 'storage_warning'
+  >('idle');
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
+  const [confirmModal, setConfirmModal] = useState<{
+    type: 'submit' | 'switch_reading' | 'leave' | 'reset';
+    title: string;
+    message: string;
+    confirmLabel: string;
+    danger?: boolean;
+  } | null>(null);
+
+  // Audio Safari AutoPlay Fallback
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [audioPlayBlocked, setAudioPlayBlocked] = useState(false);
+
+  // Local storage auto-save keys (scoped theo registrationId để tránh xung đột tài khoản)
+  const regId = regIdRef.current ?? accessStatus?.registrationId ?? examData?.registrationId;
+  const getDraftKey = (customRegId?: number) => {
+    const rid = customRegId ?? regIdRef.current ?? accessStatus?.registrationId ?? examData?.registrationId;
+    return rid ? `event_exam_draft_reg_${rid}` : `event_exam_draft_${shiftIdNum}`;
+  };
+  const getStageKey = (customRegId?: number) => {
+    const rid = customRegId ?? regIdRef.current ?? accessStatus?.registrationId ?? examData?.registrationId;
+    return rid ? `event_exam_stage_reg_${rid}` : `event_exam_stage_${shiftIdNum}`;
+  };
+  const getPdfHighlightKey = (customRegId?: number) => {
+    const rid = customRegId ?? regIdRef.current ?? accessStatus?.registrationId ?? examData?.registrationId;
+    return rid ? `event_pdf_hl_reg_${rid}` : `event_pdf_hl_${shiftIdNum}`;
+  };
+  const storageKey = getDraftKey();
+  const stageKey = getStageKey();
+  const pdfHighlightKey = getPdfHighlightKey();
   const getTextHighlightKey = (skill: string, passageNum: number, customRegId?: number) => {
     const rid = customRegId ?? regId;
     return rid
@@ -75,22 +114,68 @@ export default function EventExamRoom() {
   const clearAllPassageTextHighlights = (customRegId?: number) => {
     ['READING', 'LISTENING'].forEach((sk) => {
       [1, 2, 3, 4].forEach((pNum) => {
-        localStorage.removeItem(getTextHighlightKey(sk, pNum, customRegId));
-        localStorage.removeItem(`event_text_hl_${shiftIdNum}_${sk}_p${pNum}`);
+        try {
+          localStorage.removeItem(getTextHighlightKey(sk, pNum, customRegId));
+          localStorage.removeItem(`event_text_hl_${shiftIdNum}_${sk}_p${pNum}`);
+        } catch {
+          // ignore
+        }
       });
     });
   };
-
-  const getSavedDraft = () => {
-    const primary = localStorage.getItem(storageKey);
-    if (primary) return primary;
-    return localStorage.getItem(`event_exam_draft_${shiftIdNum}`);
+  const clearExamLocalStorage = (customRegId?: number) => {
+    try {
+      localStorage.removeItem(getDraftKey(customRegId));
+      localStorage.removeItem(getStageKey(customRegId));
+      localStorage.removeItem(getPdfHighlightKey(customRegId));
+      localStorage.removeItem(`event_exam_draft_${shiftIdNum}`);
+      localStorage.removeItem(`event_exam_stage_${shiftIdNum}`);
+      localStorage.removeItem(`event_pdf_hl_${shiftIdNum}`);
+    } catch {
+      // ignore
+    }
+    clearAllPassageTextHighlights(customRegId);
   };
 
-  const getSavedStage = () => {
-    const primary = localStorage.getItem(stageKey);
-    if (primary) return primary;
-    return localStorage.getItem(`event_exam_stage_${shiftIdNum}`);
+  const readLocalDraftMap = (customRegId?: number): Record<string, string> => {
+    try {
+      const primary = localStorage.getItem(getDraftKey(customRegId));
+      const fallback = localStorage.getItem(`event_exam_draft_${shiftIdNum}`);
+      const raw = primary || fallback;
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  };
+
+  const mergeAnswerMaps = (
+    ...maps: Array<Record<string, string> | null | undefined>
+  ): Record<string, string> => {
+    const merged: Record<string, string> = {};
+    for (const map of maps) {
+      if (!map || typeof map !== 'object') continue;
+      for (const [k, v] of Object.entries(map)) {
+        if (!k || typeof v !== 'string') continue;
+        const trimmedKey = k.trim();
+        if (!trimmedKey) continue;
+        if (v.trim() !== '' || merged[trimmedKey] === undefined) {
+          merged[trimmedKey] = v;
+        }
+      }
+    }
+    return merged;
+  };
+
+  const getSavedStage = (customRegId?: number) => {
+    try {
+      const primary = localStorage.getItem(getStageKey(customRegId));
+      if (primary) return primary;
+      return localStorage.getItem(`event_exam_stage_${shiftIdNum}`);
+    } catch {
+      return null;
+    }
   };
 
   // Tải trạng thái truy cập ban đầu
@@ -149,66 +234,84 @@ export default function EventExamRoom() {
     return () => clearInterval(interval);
   }, [accessStatus?.status, secondsUntilStart]);
 
+  const anchorDeadline = (data: StartExamResponse) => {
+    let remainingMs = Math.max(0, data.remainingSeconds || 0) * 1000;
+    if (data.serverTime && data.deadline) {
+      const sMs = Date.parse(data.serverTime);
+      const dMs = Date.parse(data.deadline);
+      if (Number.isFinite(sMs) && Number.isFinite(dMs) && dMs >= sMs) {
+        remainingMs = dMs - sMs;
+      }
+    }
+    deadlineLocalMsRef.current = Date.now() + remainingMs;
+    autoSubmitTriggeredRef.current = false;
+    setTimeLeft(Math.max(0, Math.ceil(remainingMs / 1000)));
+  };
+
+  const applyStageAndTabFromData = (data: StartExamResponse, shouldReadSavedStage: boolean) => {
+    const hasPassages = !!data.passageText && data.passageText.trim().length > 0;
+    const defaultToPdf = !!data.pdfUrl && !hasPassages;
+    const savedStage = shouldReadSavedStage ? getSavedStage(data.registrationId) : null;
+    if (data.skillType === 'BOTH') {
+      if (savedStage === 'READING') {
+        setCurrentStage('READING');
+        setCompletedListening(true);
+        setLeftTab(defaultToPdf ? 'pdf' : 'passage');
+      } else {
+        setCurrentStage('LISTENING');
+        setCompletedListening(false);
+        setLeftTab(defaultToPdf ? 'pdf' : 'passage');
+      }
+    } else if (data.skillType === 'LISTENING') {
+      setCurrentStage('LISTENING');
+      setLeftTab(defaultToPdf ? 'pdf' : 'passage');
+    } else {
+      setCurrentStage('READING');
+      setLeftTab(defaultToPdf ? 'pdf' : 'passage');
+    }
+  };
+
   // Bắt đầu làm bài thi (Học viên bấm Mở đề)
   const handleStartExam = async () => {
     try {
       setLoading(true);
+      setNoticeMsg(null);
       const data = await bookingService.startExam(shiftIdNum);
+      regIdRef.current = data.registrationId;
 
-      // Xóa nháp cũ trong localStorage khi bắt đầu một lượt thi hoàn toàn mới (tránh dính đáp án cũ sau khi Admin bấm Cho thi lại)
-      const freshStorageKey = data.registrationId ? `event_exam_draft_reg_${data.registrationId}` : storageKey;
-      const freshStageKey = data.registrationId ? `event_exam_stage_reg_${data.registrationId}` : stageKey;
-      const freshPdfHlKey = data.registrationId ? `event_pdf_hl_reg_${data.registrationId}` : pdfHighlightKey;
-      if (accessStatus?.status !== 'IN_PROGRESS') {
-        localStorage.removeItem(freshStorageKey);
-        localStorage.removeItem(freshStageKey);
-        localStorage.removeItem(freshPdfHlKey);
-        localStorage.removeItem(`event_exam_draft_${shiftIdNum}`);
-        localStorage.removeItem(`event_exam_stage_${shiftIdNum}`);
-        localStorage.removeItem(`event_pdf_hl_${shiftIdNum}`);
-        clearAllPassageTextHighlights(data.registrationId);
+      const hasServerSavedAnswers = !!data.savedAnswers && Object.keys(data.savedAnswers).length > 0;
+      const isFreshSession = accessStatus?.status !== 'IN_PROGRESS' && !hasServerSavedAnswers;
+
+      if (isFreshSession) {
+        clearExamLocalStorage(data.registrationId);
         setAnswers({});
+        answersRef.current = {};
+      } else {
+        const merged = mergeAnswerMaps(
+          data.savedAnswers,
+          readLocalDraftMap(data.registrationId),
+          answersRef.current
+        );
+        setAnswers(merged);
+        answersRef.current = merged;
+        try {
+          localStorage.setItem(getDraftKey(data.registrationId), JSON.stringify(merged));
+          if (Object.keys(merged).length > 0) {
+            setSaveStatus(hasServerSavedAnswers ? 'saved_server' : 'saved_local_only');
+          }
+        } catch {
+          storageBlockedRef.current = true;
+          setSaveStatus('storage_warning');
+        }
       }
 
       setExamData(data);
-      setTimeLeft(data.remainingSeconds || 3600);
-
-      const hasPassages = !!data.passageText && data.passageText.trim().length > 0;
-      const defaultToPdf = !!data.pdfUrl && !hasPassages;
-
-      const savedStage = accessStatus?.status === 'IN_PROGRESS' ? getSavedStage() : null;
-      if (data.skillType === 'BOTH') {
-        if (savedStage === 'READING') {
-          setCurrentStage('READING');
-          setCompletedListening(true);
-          setLeftTab(defaultToPdf ? 'pdf' : 'passage');
-        } else {
-          setCurrentStage('LISTENING');
-          setCompletedListening(false);
-          setLeftTab(defaultToPdf ? 'pdf' : 'passage');
-        }
-      } else if (data.skillType === 'LISTENING') {
-        setCurrentStage('LISTENING');
-        setLeftTab(defaultToPdf ? 'pdf' : 'passage');
-      } else {
-        setCurrentStage('READING');
-        setLeftTab(defaultToPdf ? 'pdf' : 'passage');
-      }
-
-      if (accessStatus?.status === 'IN_PROGRESS') {
-        const savedDraft = getSavedDraft();
-        if (savedDraft) {
-          try {
-            setAnswers(JSON.parse(savedDraft));
-          } catch {
-            // ignore
-          }
-        }
-      }
+      anchorDeadline(data);
+      applyStageAndTabFromData(data, !isFreshSession);
 
       setAccessStatus((prev) => (prev ? { ...prev, status: 'IN_PROGRESS' } : null));
     } catch (err: any) {
-      alert(err?.response?.data?.message || err?.message || 'Không thể bắt đầu làm bài.');
+      setNoticeMsg(err?.response?.data?.message || err?.message || 'Không thể bắt đầu làm bài.');
     } finally {
       setLoading(false);
     }
@@ -218,38 +321,30 @@ export default function EventExamRoom() {
   const handleResumeExam = async () => {
     try {
       const data = await bookingService.startExam(shiftIdNum);
+      regIdRef.current = data.registrationId;
       setExamData(data);
-      setTimeLeft(data.remainingSeconds || 0);
+      anchorDeadline(data);
+      applyStageAndTabFromData(data, true);
 
-      const hasPassages = !!data.passageText && data.passageText.trim().length > 0;
-      const defaultToPdf = !!data.pdfUrl && !hasPassages;
-
-      const savedStage = getSavedStage();
-      if (data.skillType === 'BOTH') {
-        if (savedStage === 'READING') {
-          setCurrentStage('READING');
-          setCompletedListening(true);
-          setLeftTab(defaultToPdf ? 'pdf' : 'passage');
-        } else {
-          setCurrentStage('LISTENING');
-          setCompletedListening(false);
-          setLeftTab(defaultToPdf ? 'pdf' : 'passage');
+      const merged = mergeAnswerMaps(
+        data.savedAnswers,
+        readLocalDraftMap(data.registrationId),
+        answersRef.current
+      );
+      setAnswers(merged);
+      answersRef.current = merged;
+      try {
+        localStorage.setItem(getDraftKey(data.registrationId), JSON.stringify(merged));
+        if (Object.keys(merged).length > 0) {
+          setSaveStatus(
+            data.savedAnswers && Object.keys(data.savedAnswers).length > 0
+              ? 'saved_server'
+              : 'saved_local_only'
+          );
         }
-      } else if (data.skillType === 'LISTENING') {
-        setCurrentStage('LISTENING');
-        setLeftTab(defaultToPdf ? 'pdf' : 'passage');
-      } else {
-        setCurrentStage('READING');
-        setLeftTab(defaultToPdf ? 'pdf' : 'passage');
-      }
-
-      const savedDraft = getSavedDraft();
-      if (savedDraft) {
-        try {
-          setAnswers(JSON.parse(savedDraft));
-        } catch {
-          // ignore
-        }
+      } catch {
+        storageBlockedRef.current = true;
+        setSaveStatus('storage_warning');
       }
     } catch (err: any) {
       console.error('Không thể tiếp tục phiên thi:', err);
@@ -260,91 +355,269 @@ export default function EventExamRoom() {
   // Hoàn thành phần thi Listening và chuyển sang phần thi Reading
   const handleCompleteListeningAndSwitchToReading = () => {
     if (!examData) return;
+    const currentMap = answersRef.current;
     const listeningQuestions = examData.questions.filter((q) => q.skill === 'LISTENING');
     let answeredCount = 0;
     listeningQuestions.forEach((q) => {
       const k1 = `LISTENING_${q.questionNumber}`;
       const k2 = String(q.questionNumber);
-      if (answers[k1] || answers[k2]) answeredCount++;
+      const val = currentMap[k1] ?? currentMap[k2] ?? '';
+      if (val.trim() !== '') answeredCount++;
     });
 
     const confirmMsg = `Bạn đã trả lời ${answeredCount}/40 câu của phần thi Listening.\n\nBạn có chắc chắn muốn nộp phần Listening và chuyển sang phần thi Reading không?\n\n(Lưu ý: Sau khi chuyển sang Reading, bài thi Listening sẽ được khóa lại để bảo đảm tính nghiêm túc của kỳ thi).`;
-
-    if (window.confirm(confirmMsg)) {
-      setCompletedListening(true);
-      setCurrentStage('READING');
-      setMobileTab('content');
-      localStorage.setItem(stageKey, 'READING');
-      if (examData.passageText) {
-        setLeftTab('passage');
-      }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+    setConfirmModal({
+      type: 'switch_reading',
+      title: 'Chuyển sang phần thi Reading?',
+      message: confirmMsg,
+      confirmLabel: 'Xác nhận sang Reading ➔',
+    });
   };
 
-  // Đồng hồ đếm ngược thời gian làm bài (IN_PROGRESS)
-  useEffect(() => {
-    if (!examData || timeLeft <= 0 || resultRecord) return;
-
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          handleAutoSubmit();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [examData, timeLeft, resultRecord]);
-
-  // Cập nhật đáp án & tự động lưu localStorage
-  const handleAnswerChange = (key: string, value: string) => {
-    if (resultRecord) return;
-    const updated = { ...answers, [key]: value };
-    setAnswers(updated);
+  const confirmSwitchToReading = () => {
+    if (!examData) return;
+    setConfirmModal(null);
+    setCompletedListening(true);
+    setCurrentStage('READING');
+    setMobileTab('content');
     try {
-      localStorage.setItem(storageKey, JSON.stringify(updated));
+      localStorage.setItem(getStageKey(regIdRef.current ?? examData.registrationId), 'READING');
     } catch {
       // ignore
     }
+    if (examData.passageText) {
+      setLeftTab('passage');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Nộp bài thi
-  const handleSubmit = async (isTimeout = false) => {
-    if (submitting || resultRecord) return;
+  const triggerServerDraftSave = async () => {
+    if (!examData || resultRecord || submittingRef.current) return;
+    const snapshot = answersRef.current;
+    if (!snapshot || Object.keys(snapshot).length === 0) return;
 
-    if (!isTimeout) {
-      const answeredCount = Object.keys(answers).length;
-      if (!window.confirm(`Bạn đã trả lời ${answeredCount} câu hỏi. Bạn có chắc chắn muốn nộp bài?`)) {
-        return;
+    setSaveStatus('saving');
+    try {
+      const res = await bookingService.saveExamDraft(shiftIdNum, snapshot);
+      if (res?.saved) {
+        isDirtyRef.current = false;
+        setSaveStatus(storageBlockedRef.current ? 'storage_warning' : 'saved_server');
       }
+    } catch {
+      setSaveStatus(storageBlockedRef.current ? 'storage_warning' : 'saved_local_only');
     }
+  };
+
+  // Đồng hồ đếm ngược wall-clock theo deadlineLocalMsRef (chống Safari App Nap / iOS sleep drift)
+  useEffect(() => {
+    if (!examData || resultRecord || deadlineLocalMsRef.current === null) return;
+
+    const syncClock = () => {
+      if (deadlineLocalMsRef.current === null) return;
+      const remaining = Math.max(0, Math.ceil((deadlineLocalMsRef.current - Date.now()) / 1000));
+      setTimeLeft(remaining);
+      if (remaining <= 0 && !autoSubmitTriggeredRef.current && !submittingRef.current) {
+        autoSubmitTriggeredRef.current = true;
+        handleAutoSubmit();
+      }
+    };
+
+    syncClock();
+    const timer = window.setInterval(syncClock, 1000);
+    const onWake = () => {
+      if (document.visibilityState === 'visible') {
+        syncClock();
+      }
+    };
+    document.addEventListener('visibilitychange', onWake);
+    window.addEventListener('focus', syncClock);
+
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onWake);
+      window.removeEventListener('focus', syncClock);
+    };
+  }, [examData, resultRecord]);
+
+  // Safety flush 25s định kỳ + keepalive khi đóng/ẩn tab
+  useEffect(() => {
+    if (!examData || resultRecord) return;
+
+    const interval = window.setInterval(() => {
+      if (isDirtyRef.current && !submittingRef.current) {
+        triggerServerDraftSave();
+      }
+    }, 25000);
+
+    const flushKeepalive = () => {
+      const current = answersRef.current;
+      if (isDirtyRef.current && !submittingRef.current && current && Object.keys(current).length > 0) {
+        bookingService.flushExamDraftKeepalive(shiftIdNum, current);
+      }
+    };
+
+    const handleVisibilityHidden = () => {
+      if (document.visibilityState === 'hidden') {
+        flushKeepalive();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityHidden);
+    window.addEventListener('pagehide', flushKeepalive);
+    window.addEventListener('beforeunload', flushKeepalive);
+
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityHidden);
+      window.removeEventListener('pagehide', flushKeepalive);
+      window.removeEventListener('beforeunload', flushKeepalive);
+      if (draftSaveTimerRef.current !== null) {
+        window.clearTimeout(draftSaveTimerRef.current);
+      }
+    };
+  }, [examData, resultRecord, shiftIdNum]);
+
+  // Safari Audio AutoPlay fallback check
+  useEffect(() => {
+    if (!examData || resultRecord) return;
+    const isListeningStage =
+      examData.skillType === 'LISTENING' ||
+      (examData.skillType === 'BOTH' && currentStage === 'LISTENING');
+    if (!isListeningStage) {
+      setAudioPlayBlocked(false);
+      return;
+    }
+    const audioEl = audioRef.current;
+    if (!audioEl) return;
+    const playPromise = audioEl.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        setAudioPlayBlocked(true);
+      });
+    }
+  }, [examData, currentStage, resultRecord]);
+
+  // Cập nhật đáp án & tự động lưu 2 tầng (localStorage + Server DB debounce)
+  const handleAnswerChange = (key: string, value: string) => {
+    if (resultRecord) return;
+    const updated = { ...answersRef.current, [key]: value };
+    answersRef.current = updated;
+    setAnswers(updated);
+    isDirtyRef.current = true;
+
+    try {
+      localStorage.setItem(getDraftKey(regIdRef.current ?? examData?.registrationId), JSON.stringify(updated));
+      if (!storageBlockedRef.current) {
+        setSaveStatus((prev) => (prev === 'saving' ? prev : 'saved_local_only'));
+      }
+    } catch {
+      storageBlockedRef.current = true;
+      setSaveStatus('storage_warning');
+    }
+
+    if (draftSaveTimerRef.current !== null) {
+      window.clearTimeout(draftSaveTimerRef.current);
+    }
+    draftSaveTimerRef.current = window.setTimeout(() => {
+      triggerServerDraftSave();
+    }, storageBlockedRef.current ? 800 : 2000);
+  };
+
+  // Thực thi nộp bài (có blur IME, merge localStorage + ref, retry 3 lần)
+  const executeSubmit = async (isTimeout = false) => {
+    if (submittingRef.current || resultRecord) return;
+    submittingRef.current = true;
+    setConfirmModal(null);
+    setSubmitError(null);
+
+    if (draftSaveTimerRef.current !== null) {
+      window.clearTimeout(draftSaveTimerRef.current);
+      draftSaveTimerRef.current = null;
+    }
+
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+
+    const activeRegId = regIdRef.current ?? examData?.registrationId;
+    const finalAnswers = mergeAnswerMaps(readLocalDraftMap(activeRegId), answersRef.current);
+    answersRef.current = finalAnswers;
+    setAnswers(finalAnswers);
 
     setSubmitting(true);
     try {
-      const res = await bookingService.submitExam(shiftIdNum, answers);
-      setResultRecord(res);
-      localStorage.removeItem(storageKey);
-      localStorage.removeItem(stageKey);
-      localStorage.removeItem(pdfHighlightKey);
-      localStorage.removeItem(`event_exam_draft_${shiftIdNum}`);
-      localStorage.removeItem(`event_exam_stage_${shiftIdNum}`);
-      localStorage.removeItem(`event_pdf_hl_${shiftIdNum}`);
-      clearAllPassageTextHighlights();
-      setAccessStatus((prev) => (prev ? { ...prev, status: 'SUBMITTED' } : null));
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.response?.data?.error || err?.message || 'Có lỗi xảy ra khi nộp bài.';
-      alert(msg);
+      const maxAttempts = 3;
+      let lastError: any = null;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          const res = await bookingService.submitExam(shiftIdNum, finalAnswers);
+          if (!res || typeof res.registrationId !== 'number') {
+            throw new Error('Phản hồi nộp bài chưa hợp lệ từ máy chủ, vui lòng thử lại.');
+          }
+          setResultRecord(res);
+          isDirtyRef.current = false;
+          clearExamLocalStorage(activeRegId);
+          setAccessStatus((prev) => (prev ? { ...prev, status: 'SUBMITTED' } : null));
+          return;
+        } catch (err: any) {
+          lastError = err;
+          const status = err?.response?.status;
+          const isTransient =
+            !err?.response ||
+            status >= 500 ||
+            status === 408 ||
+            status === 429 ||
+            String(err?.message || '').includes('Máy chủ đang khởi động lại');
+          if (attempt < maxAttempts && isTransient) {
+            await new Promise((r) => setTimeout(r, 2000));
+            continue;
+          }
+          break;
+        }
+      }
+
+      const msg =
+        lastError?.response?.data?.message ||
+        lastError?.response?.data?.error ||
+        lastError?.message ||
+        (isTimeout
+          ? 'Hết giờ làm bài nhưng kết nối máy chủ tạm gián đoạn. Đáp án của bạn vẫn được giữ nguyên trên máy!'
+          : 'Có lỗi xảy ra khi nộp bài. Đáp án của bạn vẫn được giữ nguyên trên máy!');
+      setSubmitError(msg);
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
 
+  // Mở modal xác nhận nộp bài hoặc nộp ngay khi hết giờ
+  const handleSubmit = (isTimeout = false) => {
+    if (submittingRef.current || resultRecord) return;
+    if (isTimeout) {
+      executeSubmit(true);
+      return;
+    }
+
+    const activeRegId = regIdRef.current ?? examData?.registrationId;
+    const merged = mergeAnswerMaps(readLocalDraftMap(activeRegId), answersRef.current);
+    const answeredCount = Object.values(merged).filter(
+      (v) => typeof v === 'string' && v.trim() !== ''
+    ).length;
+    const totalQuestions = examData?.questions?.length || 40;
+    const emptyCount = Math.max(0, totalQuestions - answeredCount);
+    const flaggedCount = Object.values(reviewFlags).filter(Boolean).length;
+
+    setConfirmModal({
+      type: 'submit',
+      title: 'Xác nhận nộp bài thi?',
+      message: `• Số câu đã trả lời: ${answeredCount}/${totalQuestions}\n• Số câu còn trống: ${emptyCount}\n• Số câu đang gắn cờ Review: ${flaggedCount}\n\nSau khi xác nhận, hệ thống sẽ chấm điểm và kết thúc lượt thi.`,
+      confirmLabel: '🎓 Xác nhận Nộp Bài',
+    });
+  };
+
   const handleAutoSubmit = () => {
-    handleSubmit(true);
+    executeSubmit(true);
   };
 
   const formatSeconds = (sec: number) => {
@@ -375,27 +648,34 @@ export default function EventExamRoom() {
   const userRole = localStorage.getItem('role') || '';
   const isAdmin = userRole === 'ROLE_ADMIN' || userRole === 'ADMIN';
 
-  const handleResetMyExam = async () => {
-    if (!window.confirm('Đặt lại lượt thi này để làm lại từ đầu? Tất cả câu trả lời trước đó sẽ được xóa.')) {
-      return;
-    }
+  const handleResetMyExam = () => {
+    setConfirmModal({
+      type: 'reset',
+      title: 'Đặt lại lượt thi?',
+      message: 'Đặt lại lượt thi này để làm lại từ đầu? Tất cả câu trả lời và kết quả trước đó sẽ bị xóa.',
+      confirmLabel: '🔄 Đặt lại lượt thi',
+      danger: true,
+    });
+  };
+
+  const executeResetMyExam = async () => {
+    setConfirmModal(null);
     try {
       setLoading(true);
       await bookingService.resetMyExam(shiftIdNum);
-      localStorage.removeItem(storageKey);
-      localStorage.removeItem(stageKey);
-      localStorage.removeItem(pdfHighlightKey);
-      localStorage.removeItem(`event_exam_draft_${shiftIdNum}`);
-      localStorage.removeItem(`event_exam_stage_${shiftIdNum}`);
-      localStorage.removeItem(`event_pdf_hl_${shiftIdNum}`);
-      clearAllPassageTextHighlights();
+      clearExamLocalStorage(regIdRef.current ?? examData?.registrationId);
       setResultRecord(null);
       setExamData(null);
       setAnswers({});
+      answersRef.current = {};
+      isDirtyRef.current = false;
+      deadlineLocalMsRef.current = null;
+      autoSubmitTriggeredRef.current = false;
+      setSubmitError(null);
       await checkStatus();
-      alert('Đã đặt lại lượt thi thành công! Bạn có thể bắt đầu làm bài lại.');
+      setNoticeMsg('Đã đặt lại lượt thi thành công! Bạn có thể bắt đầu làm bài lại.');
     } catch (err: any) {
-      alert(err?.response?.data?.message || err?.message || 'Không thể đặt lại lượt thi.');
+      setNoticeMsg(err?.response?.data?.message || err?.message || 'Không thể đặt lại lượt thi.');
     } finally {
       setLoading(false);
     }
@@ -403,6 +683,7 @@ export default function EventExamRoom() {
 
   // --- HIGHLIGHT CÂU HỎI & ĐỀ BÀI (QUESTION SHEET) ---
   const questionSheetRef = useRef<HTMLDivElement>(null);
+  const pendingQuestionRangeRef = useRef<Range | null>(null);
   const [questionFloatingMenu, setQuestionFloatingMenu] = useState<{ x: number; y: number; visible: boolean }>({
     x: 0,
     y: 0,
@@ -412,21 +693,25 @@ export default function EventExamRoom() {
   const handleQuestionMouseUp = () => {
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+      pendingQuestionRangeRef.current = null;
       setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
       return;
     }
     const text = sel.toString().trim();
     if (text.length === 0) {
+      pendingQuestionRangeRef.current = null;
       setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
       return;
     }
 
     const range = sel.getRangeAt(0);
     if (!questionSheetRef.current?.contains(range.commonAncestorContainer)) {
+      pendingQuestionRangeRef.current = null;
       setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
       return;
     }
 
+    pendingQuestionRangeRef.current = range.cloneRange();
     const rect = range.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
       setQuestionFloatingMenu({
@@ -439,9 +724,10 @@ export default function EventExamRoom() {
 
   const applyQuestionHighlight = () => {
     const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
-    const range = sel.getRangeAt(0);
-    const text = sel.toString().trim();
+    const hasLiveSelection = sel && sel.rangeCount > 0 && !sel.isCollapsed;
+    const range = hasLiveSelection ? sel.getRangeAt(0) : pendingQuestionRangeRef.current;
+    if (!range || range.collapsed) return;
+    const text = (hasLiveSelection ? sel.toString() : range.toString()).trim();
     if (!text) return;
 
     try {
@@ -460,7 +746,8 @@ export default function EventExamRoom() {
     } catch (e) {
       console.warn('Không thể bọc highlight câu hỏi:', e);
     }
-    sel.removeAllRanges();
+    sel?.removeAllRanges();
+    pendingQuestionRangeRef.current = null;
     setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
   };
 
@@ -494,6 +781,75 @@ export default function EventExamRoom() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  const getSaveBadgeMeta = () => {
+    switch (saveStatus) {
+      case 'saving':
+        return { label: 'Đang lưu...', badgeClass: 'bg-amber-400/20 text-amber-200 border border-amber-400/30', textClass: 'text-amber-600' };
+      case 'saved_server':
+        return { label: '✓ Đã lưu hệ thống', badgeClass: 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30', textClass: 'text-emerald-700' };
+      case 'saved_local_only':
+        return { label: '💾 Đã lưu trên máy', badgeClass: 'bg-sky-500/20 text-sky-200 border border-sky-400/30', textClass: 'text-sky-700' };
+      case 'storage_warning':
+        return { label: '⚠️ Lưu tạm trên máy', badgeClass: 'bg-rose-500/25 text-rose-200 border border-rose-400/40', textClass: 'text-rose-600' };
+      default:
+        return { label: '✓ Sẵn sàng lưu', badgeClass: 'bg-white/20 text-white', textClass: 'text-emerald-700' };
+    }
+  };
+  const saveBadgeMeta = getSaveBadgeMeta();
+
+  const renderNoticeBanner = () =>
+    noticeMsg ? (
+      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-70 max-w-md w-[calc(100%-2rem)] bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center justify-between gap-3 text-xs">
+        <span className="font-bold leading-snug">{noticeMsg}</span>
+        <button
+          type="button"
+          onClick={() => setNoticeMsg(null)}
+          className="px-2.5 py-1 bg-white/10 hover:bg-white/20 rounded-lg font-bold cursor-pointer shrink-0"
+        >
+          Đóng
+        </button>
+      </div>
+    ) : null;
+
+  const renderConfirmModal = () =>
+    confirmModal ? (
+      <div className="fixed inset-0 z-70 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="bg-white max-w-md w-full rounded-3xl border border-slate-200 shadow-2xl p-6 space-y-4">
+          <h3 className="text-base font-black text-slate-900">{confirmModal.title}</h3>
+          <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">{confirmModal.message}</p>
+          <div className="flex flex-col-reverse sm:flex-row gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setConfirmModal(null)}
+              className="flex-1 min-h-[44px] px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer transition-all"
+            >
+              Hủy / Quay lại
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (confirmModal.type === 'submit') {
+                  executeSubmit(false);
+                } else if (confirmModal.type === 'switch_reading') {
+                  confirmSwitchToReading();
+                } else if (confirmModal.type === 'leave') {
+                  setConfirmModal(null);
+                  navigate('/booking');
+                } else if (confirmModal.type === 'reset') {
+                  executeResetMyExam();
+                }
+              }}
+              className={`flex-1 min-h-[44px] px-4 py-2.5 text-white rounded-xl text-xs font-black cursor-pointer transition-all ${
+                confirmModal.danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-blue-600 hover:bg-blue-700'
+              }`}
+            >
+              {confirmModal.confirmLabel}
+            </button>
+          </div>
+        </div>
+      </div>
+    ) : null;
 
   // --- RENDER 1: LOADING HOẶC LỖI ---
   if (loading && !examData) {
@@ -530,7 +886,7 @@ export default function EventExamRoom() {
     return (
       <div className="min-h-screen bg-slate-50 p-4 md:p-8 font-sans flex flex-col items-center justify-center">
         <div className="bg-white max-w-3xl w-full rounded-3xl border border-slate-200/80 shadow-xl overflow-hidden animate-[fadeIn_0.3s_ease-out]">
-          <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 p-8 text-white text-center relative">
+          <div className="bg-blue-600 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 p-8 text-white text-center relative">
             <span className="text-4xl mb-2 block">🎓</span>
             <span className="text-[10px] font-black uppercase tracking-widest bg-white/20 px-3 py-1 rounded-full inline-block mb-2">
               KẾT QUẢ THI ONLINE CHÍNH THỨC
@@ -684,6 +1040,8 @@ export default function EventExamRoom() {
           eventId={resultRecord.eventId}
           isAdmin={isAdmin}
         />
+        {renderConfirmModal()}
+        {renderNoticeBanner()}
       </div>
     );
   }
@@ -753,6 +1111,7 @@ export default function EventExamRoom() {
             ← Quay lại Trang Chủ
           </button>
         </div>
+        {renderNoticeBanner()}
       </div>
     );
   }
@@ -808,6 +1167,7 @@ export default function EventExamRoom() {
             </button>
           </div>
         </div>
+        {renderNoticeBanner()}
       </div>
     );
   }
@@ -842,6 +1202,7 @@ export default function EventExamRoom() {
             Quay lại Danh sách Đợt thi
           </button>
         </div>
+        {renderNoticeBanner()}
       </div>
     );
   }
@@ -865,7 +1226,7 @@ export default function EventExamRoom() {
                     const res = await bookingService.getMyExamResult(accessStatus.registrationId!);
                     setResultRecord(res);
                   } catch (e: any) {
-                    alert('Chưa có bảng điểm hoặc bài thi chưa được lưu.');
+                    setNoticeMsg('Chưa có bảng điểm hoặc bài thi chưa được lưu.');
                   } finally {
                     setLoading(false);
                   }
@@ -895,6 +1256,8 @@ export default function EventExamRoom() {
             </button>
           </div>
         </div>
+        {renderConfirmModal()}
+        {renderNoticeBanner()}
       </div>
     );
   }
@@ -960,7 +1323,7 @@ export default function EventExamRoom() {
   };
 
   return (
-    <div className="h-screen flex flex-col font-sans overflow-hidden bg-slate-100 text-slate-800">
+    <div className="h-screen supports-[height:100dvh]:h-[100dvh] flex flex-col font-sans overflow-hidden bg-slate-100 text-slate-800">
       {/* THANH ĐIỀU KHIỂN DÀNH CHO ADMIN */}
       {isAdmin && (
         <div className="bg-slate-900 text-white px-3 md:px-6 py-1.5 text-xs flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 z-30">
@@ -988,12 +1351,17 @@ export default function EventExamRoom() {
       <header className="h-14 bg-white shadow-xs flex items-center justify-between px-3 md:px-6 z-20 shrink-0 border-b border-slate-200/80">
         <div className="flex items-center gap-2 md:gap-3 min-w-0">
           <button
-            onClick={() => {
-              if (window.confirm('Thoát phòng thi? Đồng hồ vẫn sẽ tiếp tục chạy theo thời gian thực!')) {
-                navigate('/booking');
-              }
-            }}
-            className="p-1.5 bg-slate-50 text-slate-500 hover:bg-rose-50 hover:text-rose-600 rounded-xl transition-all cursor-pointer shrink-0"
+            type="button"
+            onClick={() =>
+              setConfirmModal({
+                type: 'leave',
+                title: 'Thoát phòng thi?',
+                message: 'Thoát phòng thi? Đồng hồ vẫn sẽ tiếp tục chạy theo thời gian thực và đáp án của bạn đang được lưu tự động.',
+                confirmLabel: 'Rời phòng thi',
+                danger: true,
+              })
+            }
+            className="p-1.5 min-w-[40px] min-h-[40px] bg-slate-50 text-slate-500 hover:bg-rose-50 hover:text-rose-600 rounded-xl transition-all cursor-pointer shrink-0 flex items-center justify-center"
             title="Rời phòng thi"
           >
             ←
@@ -1063,20 +1431,22 @@ export default function EventExamRoom() {
       </header>
 
       {/* SEGMENTED TAB SWITCHER CHO MOBILE & TABLET (< LG) */}
-      <div className="lg:hidden flex items-center bg-white border-b border-slate-200 px-3 py-2 gap-2 shrink-0 z-10 shadow-xs">
+      <div className="lg:hidden flex items-center bg-white border-b border-slate-200 px-2 py-1.5 gap-1.5 shrink-0 z-10 shadow-xs">
         <button
+          type="button"
           onClick={() => setMobileTab('content')}
-          className={`flex-1 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
+          className={`flex-1 min-h-[38px] py-1.5 px-1.5 rounded-xl text-[11px] sm:text-xs font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
             mobileTab === 'content'
               ? 'bg-slate-900 text-white shadow-xs'
               : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
           }`}
         >
-          <span>{activeSkill === 'LISTENING' ? '🎧 Audio' : `📖 Passage ${activePassageId}`}</span>
+          <span>{activeSkill === 'LISTENING' ? '🎧 Audio' : `📖 Pass ${activePassageId}`}</span>
         </button>
         <button
+          type="button"
           onClick={() => setMobileTab('questions')}
-          className={`flex-1 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
+          className={`flex-1 min-h-[38px] py-1.5 px-1.5 rounded-xl text-[11px] sm:text-xs font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
             mobileTab === 'questions'
               ? 'bg-blue-600 text-white shadow-xs'
               : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -1090,26 +1460,69 @@ export default function EventExamRoom() {
           </span>
         </button>
         <button
+          type="button"
+          onClick={() => setMobileTab('split')}
+          className={`flex-1 min-h-[38px] py-1.5 px-1.5 rounded-xl text-[11px] sm:text-xs font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
+            mobileTab === 'split'
+              ? 'bg-indigo-600 text-white shadow-xs'
+              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+          }`}
+        >
+          <span>📖+📝 Chia đôi</span>
+        </button>
+        <button
+          type="button"
           onClick={() => setMobileTab('navigator')}
-          className={`flex-1 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
+          className={`flex-1 min-h-[38px] py-1.5 px-1.5 rounded-xl text-[11px] sm:text-xs font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
             mobileTab === 'navigator'
               ? 'bg-emerald-600 text-white shadow-xs'
               : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
           }`}
         >
-          <span>⏱️ Nộp & Bảng Số</span>
+          <span>⏱️ Bảng Số</span>
         </button>
       </div>
 
+      {/* BANNER LỖI NỘP BÀI + NÚT THỬ LẠI (KHÔNG MẤT ĐÁP ÁN) */}
+      {submitError && (
+        <div className="bg-rose-50 border-b border-rose-200 px-3 md:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20">
+          <div className="text-xs font-bold text-rose-800 flex items-center gap-2">
+            <span>⚠️</span>
+            <span>{submitError}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => executeSubmit(false)}
+              className="min-h-[36px] px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black shadow-sm cursor-pointer disabled:opacity-50"
+            >
+              {submitting ? 'Đang thử lại...' : '🔄 Thử Nộp Bài Lại'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubmitError(null)}
+              className="px-2 py-1 text-rose-600 hover:bg-rose-100 rounded-lg text-xs font-bold cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* WORKSPACE 3 CỘT CHUẨN THI MÁY (DESKTOP: 3 PANES; MOBILE: SEGMENTED SWITCHER) */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative p-2 md:p-3 gap-2 md:gap-3">
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative p-2 md:p-3 gap-2 md:gap-3">
         {/* CỘT 1 (TRÁI): ĐỀ THI (PDF / BÀI ĐỌC / BÀI NGHE / MAP / DIAGRAM) + AUDIO STICKY NẾU LISTENING */}
-        <div className={`w-full lg:w-[44%] xl:w-[46%] h-full flex flex-col overflow-hidden relative bg-white rounded-2xl md:rounded-3xl border border-slate-200/80 shadow-xs ${
-          mobileTab === 'content' ? 'flex' : 'hidden lg:flex'
+        <div className={`w-full lg:w-[44%] xl:w-[46%] min-h-0 flex flex-col overflow-hidden relative bg-white rounded-2xl md:rounded-3xl border border-slate-200/80 shadow-xs ${
+          mobileTab === 'split'
+            ? 'flex-[9_9_0%] lg:flex-none lg:h-full flex'
+            : mobileTab === 'content'
+            ? 'h-full lg:h-full flex'
+            : 'hidden lg:flex lg:h-full'
         }`}>
           {/* THANH PHÁT AUDIO CHUYÊN NGHIỆP STICKY DÀNH CHO LISTENING */}
           {activeSkill === 'LISTENING' && (
-            <div className="p-3 bg-gradient-to-r from-purple-950 via-slate-900 to-indigo-950 text-white flex flex-col gap-2 shrink-0 border-b border-purple-800 shadow-sm z-10">
+            <div className="p-3 bg-slate-900 bg-gradient-to-r from-purple-950 via-slate-900 to-indigo-950 text-white flex flex-col gap-2 shrink-0 border-b border-purple-800 shadow-sm z-10">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="p-1 bg-purple-500/20 text-purple-300 rounded-md text-xs">🎧</span>
@@ -1120,6 +1533,7 @@ export default function EventExamRoom() {
                 <div className="flex items-center gap-2">
                   {isBoth && (
                     <button
+                      type="button"
                       onClick={handleCompleteListeningAndSwitchToReading}
                       className="px-2 py-0.5 bg-purple-500/30 hover:bg-purple-500/50 text-purple-200 hover:text-white rounded-lg text-[10px] font-bold transition-all border border-purple-400/30 cursor-pointer"
                     >
@@ -1133,13 +1547,28 @@ export default function EventExamRoom() {
               </div>
 
               <audio
+                ref={audioRef}
                 controls
                 autoPlay
+                playsInline
+                onPlay={() => setAudioPlayBlocked(false)}
                 className="w-full h-9 rounded-lg outline-none"
                 src={examData.audioUrl || '/sample-ielts-listening.wav'}
               >
                 Trình duyệt của bạn không hỗ trợ phát âm thanh.
               </audio>
+
+              {audioPlayBlocked && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioRef.current?.play().then(() => setAudioPlayBlocked(false)).catch(() => {});
+                  }}
+                  className="w-full min-h-[40px] py-2 px-3 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-xl text-xs font-black shadow-sm cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  <span>▶️ Bấm để phát âm thanh bài Nghe</span>
+                </button>
+              )}
             </div>
           )}
 
@@ -1186,7 +1615,7 @@ export default function EventExamRoom() {
           </div>
 
           {/* VÙNG HIỂN THỊ NỘI DUNG ĐỀ THI: PDF HOẶC VĂN BẢN / HÌNH ẢNH MAP */}
-          <div className="flex-1 overflow-hidden relative">
+          <div className="flex-1 min-h-0 overflow-hidden relative">
             {leftTab === 'pdf' && examData.pdfUrl ? (
               <div className="w-full h-full overflow-hidden">
                 <InteractivePdfViewer
@@ -1246,8 +1675,12 @@ export default function EventExamRoom() {
         </div>
 
         {/* CỘT 2 (GIỮA): PHIẾU CÂU HỎI (QUESTION SHEET CUỘN DỌC, CÓ XUỐNG DÒNG, BADGE TRÒN & ẢNH MAP) */}
-        <div className={`w-full lg:w-[32%] xl:w-[33%] h-full flex flex-col bg-white rounded-2xl md:rounded-3xl border border-slate-200/80 overflow-hidden shadow-xs ${
-          mobileTab === 'questions' ? 'flex' : 'hidden lg:flex'
+        <div className={`w-full lg:w-[32%] xl:w-[33%] min-h-0 flex flex-col bg-white rounded-2xl md:rounded-3xl border border-slate-200/80 overflow-hidden shadow-xs ${
+          mobileTab === 'split'
+            ? 'flex-[11_11_0%] lg:flex-none lg:h-full flex'
+            : mobileTab === 'questions'
+            ? 'h-full lg:h-full flex'
+            : 'hidden lg:flex lg:h-full'
         }`}>
           {/* Header Phiếu câu hỏi */}
           <div className="px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
@@ -1265,8 +1698,8 @@ export default function EventExamRoom() {
                 <span>🖍️</span>
                 <span>Ctrl+H</span>
               </span>
-              <span className="text-[9px] bg-white/20 text-white px-1.5 py-0.5 rounded font-bold">
-                Auto-Saved
+              <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${saveBadgeMeta.badgeClass}`}>
+                {saveBadgeMeta.label}
               </span>
             </div>
           </div>
@@ -1275,6 +1708,8 @@ export default function EventExamRoom() {
           {questionFloatingMenu.visible && (
             <div
               style={{ left: `${Math.min(window.innerWidth - 160, Math.max(160, questionFloatingMenu.x))}px`, top: `${questionFloatingMenu.y}px` }}
+              onMouseDown={(e) => e.preventDefault()}
+              onTouchStart={(e) => e.preventDefault()}
               className="fixed z-50 -translate-x-1/2 flex items-center gap-1 bg-slate-900/95 backdrop-blur-md text-white px-2 py-1 rounded-xl shadow-2xl border border-slate-700 text-xs animate-in fade-in zoom-in-95 duration-150"
             >
               <button
@@ -1299,7 +1734,7 @@ export default function EventExamRoom() {
             ref={questionSheetRef}
             onMouseUp={handleQuestionMouseUp}
             onClick={handleQuestionSheetClick}
-            className="flex-1 p-3 md:p-4 overflow-y-auto custom-scrollbar space-y-3 bg-slate-50/50 relative select-text"
+            className="flex-1 min-h-0 p-3 md:p-4 overflow-y-auto custom-scrollbar space-y-3 bg-slate-50/50 relative select-text"
           >
             {currentSkillQuestions.length === 0 ? (
               <div className="text-center py-12 text-slate-400 text-xs font-medium">
@@ -1415,13 +1850,19 @@ export default function EventExamRoom() {
                               return (
                                 <label
                                   key={optKey}
-                                  onClick={() => toggleGroupLetter(optKey)}
-                                  className={`flex items-start gap-2.5 p-2.5 rounded-xl border transition-all cursor-pointer ${
+                                  onMouseUp={(e) => e.stopPropagation()}
+                                  className={`relative flex items-start gap-2.5 p-2.5 min-h-[44px] rounded-xl border transition-all cursor-pointer select-none ${
                                     isSelected
                                       ? 'bg-purple-50 border-purple-500 shadow-2xs ring-1 ring-purple-400'
                                       : 'bg-white border-slate-200 hover:bg-slate-50 hover:border-slate-300'
                                   }`}
                                 >
+                                  <input
+                                    type="checkbox"
+                                    className="sr-only"
+                                    checked={isSelected}
+                                    onChange={() => toggleGroupLetter(optKey)}
+                                  />
                                   <div
                                     className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 mt-0.5 text-[10px] font-black transition-all ${
                                       isSelected ? 'border-purple-600 bg-purple-600 text-white' : 'border-slate-300 bg-white'
@@ -1429,7 +1870,7 @@ export default function EventExamRoom() {
                                   >
                                     {isSelected ? '✓' : ''}
                                   </div>
-                                  <div className="flex-1 text-xs text-slate-800 leading-relaxed select-text">
+                                  <div className="flex-1 text-xs text-slate-800 leading-relaxed select-none">
                                     <strong className="mr-1.5 font-bold">{optKey}.</strong>
                                     <span>{optText || `Lựa chọn ${optKey}`}</span>
                                   </div>
@@ -1445,7 +1886,7 @@ export default function EventExamRoom() {
                                     key={optKey}
                                     type="button"
                                     onClick={() => toggleGroupLetter(optKey)}
-                                    className={`w-9 h-9 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                                    className={`min-w-[40px] min-h-[40px] px-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
                                       isSelected
                                         ? 'bg-purple-600 text-white shadow-sm ring-2 ring-purple-200'
                                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
@@ -1473,9 +1914,14 @@ export default function EventExamRoom() {
                                   type="text"
                                   value={gVal}
                                   placeholder="..."
+                                  autoComplete="off"
+                                  autoCorrect="off"
+                                  autoCapitalize="off"
+                                  spellCheck={false}
+                                  enterKeyHint="next"
                                   onFocus={() => setActiveQuestionNum(gq.questionNumber)}
                                   onChange={(e) => handleAnswerChange(gKey, e.target.value)}
-                                  className="w-full px-2 py-1 text-xs font-black text-slate-900 bg-white border border-slate-200 rounded-lg outline-none focus:border-purple-600 text-center"
+                                  className="w-full px-2 py-1 text-base lg:text-xs font-black text-slate-900 bg-white border border-slate-200 rounded-lg outline-none focus:border-purple-600 text-center"
                                 />
                               </div>
                             );
@@ -1578,13 +2024,20 @@ export default function EventExamRoom() {
                               return (
                                 <label
                                   key={optKey}
-                                  onClick={() => handleAnswerChange(answerKey, optKey)}
-                                  className={`flex items-start gap-2.5 p-2.5 rounded-xl border transition-all cursor-pointer ${
+                                  onMouseUp={(e) => e.stopPropagation()}
+                                  className={`relative flex items-start gap-2.5 p-2.5 min-h-[44px] rounded-xl border transition-all cursor-pointer select-none ${
                                     isSelected
                                       ? 'bg-blue-50 border-blue-500 shadow-2xs ring-1 ring-blue-400'
                                       : 'bg-white border-slate-200 hover:bg-slate-50 hover:border-slate-300'
                                   }`}
                                 >
+                                  <input
+                                    type="radio"
+                                    name={`mc_${answerKey}`}
+                                    className="sr-only"
+                                    checked={isSelected}
+                                    onChange={() => handleAnswerChange(answerKey, optKey)}
+                                  />
                                   <div
                                     className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 text-[9px] font-bold transition-all ${
                                       isSelected ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white'
@@ -1592,7 +2045,7 @@ export default function EventExamRoom() {
                                   >
                                     {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
                                   </div>
-                                  <div className="flex-1 text-xs text-slate-800 leading-relaxed select-text">
+                                  <div className="flex-1 text-xs text-slate-800 leading-relaxed select-none">
                                     <strong className="mr-1.5 font-bold">{optKey}.</strong>
                                     <span>{optText || `Lựa chọn ${optKey}`}</span>
                                   </div>
@@ -1622,7 +2075,7 @@ export default function EventExamRoom() {
                                     const ordered = lettersOrder.filter((l) => nextSet.has(l));
                                     handleAnswerChange(answerKey, ordered.join(', '));
                                   }}
-                                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                                  className={`min-w-[40px] min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
                                     isSelected
                                       ? 'bg-purple-600 text-white shadow-xs'
                                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
@@ -1637,9 +2090,14 @@ export default function EventExamRoom() {
                             type="text"
                             placeholder="Hoặc nhập nhiều đáp án (VD: A, B, C)..."
                             value={val}
+                            autoComplete="off"
+                            autoCorrect="off"
+                            autoCapitalize="off"
+                            spellCheck={false}
+                            enterKeyHint="next"
                             onChange={(e) => handleAnswerChange(answerKey, e.target.value)}
                             onFocus={() => setActiveQuestionNum(q.questionNumber)}
-                            className="w-full px-3 py-2 text-xs font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-purple-600 transition-all"
+                            className="w-full px-3 py-2 text-base lg:text-xs font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-purple-600 transition-all"
                           />
                         </div>
                       ) : parsedQ.type === 'TFNG' || parsedQ.type === 'YNNG' ? (
@@ -1654,7 +2112,7 @@ export default function EventExamRoom() {
                                 type="button"
                                 key={choice}
                                 onClick={() => handleAnswerChange(answerKey, choice)}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                                className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                                   isSelected
                                     ? 'bg-blue-600 text-white shadow-xs'
                                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
@@ -1670,9 +2128,14 @@ export default function EventExamRoom() {
                           type="text"
                           placeholder="Nhập câu trả lời của bạn..."
                           value={val}
+                          autoComplete="off"
+                          autoCorrect="off"
+                          autoCapitalize="off"
+                          spellCheck={false}
+                          enterKeyHint="next"
                           onChange={(e) => handleAnswerChange(answerKey, e.target.value)}
                           onFocus={() => setActiveQuestionNum(q.questionNumber)}
-                          className="w-full px-3 py-2 text-xs font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-blue-600 transition-all"
+                          className="w-full px-3 py-2 text-base lg:text-xs font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-blue-600 transition-all"
                         />
                       )}
                     </div>
@@ -1684,7 +2147,7 @@ export default function EventExamRoom() {
         </div>
 
         {/* CỘT 3 (PHẢI): ĐỒNG HỒ, NỘP BÀI & BẢNG ĐIỀU HƯỚNG CÂU HỎI THEO PASSAGE */}
-        <div className={`w-full lg:w-[24%] xl:w-[21%] h-full flex flex-col bg-white rounded-2xl md:rounded-3xl border border-slate-200/80 p-3 md:p-4 shadow-xs overflow-hidden shrink-0 ${
+        <div className={`w-full lg:w-[24%] xl:w-[21%] h-full min-h-0 flex flex-col bg-white rounded-2xl md:rounded-3xl border border-slate-200/80 p-3 md:p-4 shadow-xs overflow-hidden shrink-0 ${
           mobileTab === 'navigator' ? 'flex' : 'hidden lg:flex'
         }`}>
           {/* ĐỒNG HỒ & NÚT NỘP BÀI */}
@@ -1702,7 +2165,7 @@ export default function EventExamRoom() {
             {isBoth && currentStage === 'LISTENING' && timeLeft > 0 ? (
               <button
                 onClick={handleCompleteListeningAndSwitchToReading}
-                className="w-full py-2.5 bg-purple-600 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl text-xs font-black shadow-md shadow-purple-600/20 transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
+                className="w-full min-h-[44px] py-2.5 bg-purple-600 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl text-xs font-black shadow-md shadow-purple-600/20 transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <span>Nộp Listening & Sang Reading</span>
                 <span>➔</span>
@@ -1711,21 +2174,21 @@ export default function EventExamRoom() {
               <button
                 onClick={() => handleSubmit(false)}
                 disabled={submitting}
-                className={`w-full py-2.5 text-white rounded-xl text-xs font-black shadow-md transition-all active:scale-95 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 ${
+                className={`w-full min-h-[44px] py-2.5 text-white rounded-xl text-xs font-black shadow-md transition-all active:scale-95 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 ${
                   timeLeft <= 0
                     ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/30 animate-pulse'
                     : 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20'
                 }`}
               >
-                <span>🎓 NỘP BÀI</span>
+                <span>🎓 {submitting ? 'ĐANG NỘP BÀI...' : 'NỘP BÀI'}</span>
               </button>
             )}
 
             {/* Thông tin lưu bài */}
             <div className="space-y-1 text-[10px] text-slate-500 pt-1">
-              <div className="flex items-center justify-between text-emerald-700 font-bold">
-                <span>✓ Tự động lưu bài</span>
-                <span className="text-[9px] text-slate-400 font-mono">Auto-Saved</span>
+              <div className={`flex items-center justify-between font-bold ${saveBadgeMeta.textClass}`}>
+                <span>Tự động lưu bài (2 tầng)</span>
+                <span className="text-[9px] font-mono">{saveBadgeMeta.label}</span>
               </div>
               <p className="text-[10px] text-amber-700 font-medium">
                 💡 Bạn có thể gắn cờ trên câu hỏi để nhớ xem lại trước khi nộp.
@@ -1734,7 +2197,7 @@ export default function EventExamRoom() {
           </div>
 
           {/* BẢNG ĐIỀU HƯỚNG 40 CÂU HỎI THEO PASSAGE / PART */}
-          <div className="flex-1 overflow-y-auto custom-scrollbar pt-3 space-y-3.5">
+          <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pt-3 space-y-3.5">
             {(activeSkill === 'LISTENING'
               ? [
                   { passageNum: 1, label: 'Part 1', range: [1, 10] as const },
@@ -1774,7 +2237,7 @@ export default function EventExamRoom() {
                           key={answerKey}
                           type="button"
                           onClick={() => handleSelectQuestion(q.questionNumber)}
-                          className={`relative h-7 rounded-lg text-[11px] font-black transition-all cursor-pointer flex items-center justify-center ${
+                          className={`relative min-h-[36px] lg:h-7 rounded-lg text-[11px] font-black transition-all cursor-pointer flex items-center justify-center ${
                             isActive
                               ? 'bg-blue-600 text-white ring-2 ring-blue-300 shadow-sm scale-105'
                               : isFlagged
@@ -1829,6 +2292,8 @@ export default function EventExamRoom() {
           </div>
         </div>
       )}
+      {renderConfirmModal()}
+      {renderNoticeBanner()}
     </div>
   );
 }

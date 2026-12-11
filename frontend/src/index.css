@@ -2,6 +2,7 @@
 
 html {
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
   scroll-behavior: smooth;
 }
 
@@ -9,6 +10,20 @@ html {
 button {
   -webkit-appearance: none;
   appearance: none;
+}
+
+/* Chuẩn hóa input trên Safari/iOS không phá vỡ border Tailwind */
+input[type="text"],
+input[type="search"],
+input[type="email"],
+input[type="number"],
+textarea {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.custom-scrollbar {
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Tùy chỉnh thanh cuộn siêu mượt bằng CSS thuần */

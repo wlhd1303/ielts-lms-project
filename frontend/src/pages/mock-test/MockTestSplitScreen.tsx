@@ -23,6 +23,14 @@ const MockTestSplitScreen = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [resultRecord, setResultRecord] = useState<any | null>(null);
   const [timeLeft, setTimeLeft] = useState(3600); 
+  const [confirmModal, setConfirmModal] = useState<{
+    type: 'submit' | 'leave';
+    title: string;
+    message: string;
+    confirmLabel: string;
+    danger?: boolean;
+  } | null>(null);
+  const [noticeBanner, setNoticeBanner] = useState<string | null>(null);
 
   const [testDetails, setTestDetails] = useState({
     title: "Đang tải...", type: "READING", pdf_url: "", audio_url: ""
@@ -46,6 +54,7 @@ const MockTestSplitScreen = () => {
 
   // Ref & State cho Floating Highlight Menu trên câu hỏi (Ctrl+H)
   const questionSheetRef = useRef<HTMLDivElement>(null);
+  const pendingQuestionRangeRef = useRef<Range | null>(null);
   const [questionFloatingMenu, setQuestionFloatingMenu] = useState<{ x: number; y: number; visible: boolean }>({
     x: 0,
     y: 0,
@@ -119,21 +128,25 @@ const MockTestSplitScreen = () => {
   const handleQuestionMouseUp = () => {
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+      pendingQuestionRangeRef.current = null;
       setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
       return;
     }
     const text = sel.toString().trim();
     if (text.length === 0) {
+      pendingQuestionRangeRef.current = null;
       setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
       return;
     }
 
     const range = sel.getRangeAt(0);
     if (!questionSheetRef.current?.contains(range.commonAncestorContainer)) {
+      pendingQuestionRangeRef.current = null;
       setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
       return;
     }
 
+    pendingQuestionRangeRef.current = range.cloneRange();
     const rect = range.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
       setQuestionFloatingMenu({
@@ -146,9 +159,10 @@ const MockTestSplitScreen = () => {
 
   const applyQuestionHighlight = () => {
     const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
-    const range = sel.getRangeAt(0);
-    const text = sel.toString().trim();
+    const hasLiveSelection = sel && sel.rangeCount > 0 && !sel.isCollapsed;
+    const range = hasLiveSelection ? sel.getRangeAt(0) : pendingQuestionRangeRef.current;
+    if (!range || range.collapsed) return;
+    const text = (hasLiveSelection ? sel.toString() : range.toString()).trim();
     if (!text) return;
 
     try {
@@ -165,7 +179,8 @@ const MockTestSplitScreen = () => {
     } catch (e) {
       console.warn('Không thể bọc highlight câu hỏi:', e);
     }
-    sel.removeAllRanges();
+    sel?.removeAllRanges();
+    pendingQuestionRangeRef.current = null;
     setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
   };
 
@@ -201,10 +216,12 @@ const MockTestSplitScreen = () => {
   }, []);
 
   // ⚡ XỬ LÝ NỘP BÀI THI MOCK TEST
-  const handleSubmit = async () => {
-    const answeredCount = Object.values(answers).filter(v => v && v.trim() !== '').length;
-    if (answeredCount === 0) return alert("Bạn chưa điền đáp án nào!");
-    if (!window.confirm(`Bạn đã trả lời ${answeredCount}/40 câu. Xác nhận nộp bài?`)) return;
+  const executeSubmit = async () => {
+    setConfirmModal(null);
+    setNoticeBanner(null);
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
 
     setIsLoading(true);
     try {
@@ -233,11 +250,26 @@ const MockTestSplitScreen = () => {
 
     } catch (error: any) {
       console.error("Lỗi nộp bài:", error);
-      const msg = error?.response?.data?.message || error?.message || "Lỗi nộp bài!";
-      alert(msg);
+      const msg = error?.response?.data?.message || error?.message || "Lỗi nộp bài! Vui lòng thử lại.";
+      setNoticeBanner(msg);
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSubmit = () => {
+    setNoticeBanner(null);
+    const answered = Object.values(answers).filter(v => v && v.trim() !== '').length;
+    if (answered === 0) {
+      setNoticeBanner("Bạn chưa điền đáp án nào! Vui lòng điền ít nhất 1 câu trả lời trước khi nộp bài.");
+      return;
+    }
+    setConfirmModal({
+      type: 'submit',
+      title: 'Xác nhận nộp bài thi?',
+      message: `Bạn đã trả lời ${answered}/40 câu (${40 - answered} câu bỏ trống). Sau khi nộp, hệ thống sẽ chấm điểm ngay.`,
+      confirmLabel: '🎓 Nộp Bài Ngay',
+    });
   };
 
   // Quản lý nhập từ vựng Reading (Bước 2)
@@ -261,16 +293,19 @@ const MockTestSplitScreen = () => {
 
   const handleSaveVocab = async (e: React.FormEvent) => {
     e.preventDefault();
+    setNoticeBanner(null);
     const filledVocab = vocabList.filter(
       v => v.englishWord.trim() !== '' && v.vietnameseMeaning.trim() !== ''
     );
 
     if (filledVocab.length < 5) {
-      return alert("Vui lòng điền tối thiểu 5 từ vựng chưa biết trong bài!");
+      setNoticeBanner("Vui lòng điền tối thiểu 5 từ vựng chưa biết trong bài!");
+      return;
     }
 
     if (filledVocab.length > 10) {
-      return alert("Tối đa chỉ được chọn 10 từ vựng!");
+      setNoticeBanner("Tối đa chỉ được chọn 10 từ vựng!");
+      return;
     }
 
     setIsSavingVocab(true);
@@ -283,7 +318,7 @@ const MockTestSplitScreen = () => {
         navigate(`/vocab-review/${testId}`);
       }
     } catch (error) {
-      alert("Lỗi khi lưu danh sách từ vựng!");
+      setNoticeBanner("Lỗi khi lưu danh sách từ vựng! Vui lòng thử lại.");
     } finally {
       setIsSavingVocab(false);
     }
@@ -293,18 +328,26 @@ const MockTestSplitScreen = () => {
   const answeredCount = Object.values(answers).filter(v => v && v.trim() !== '').length;
 
   return (
-    <div className="h-screen flex flex-col font-sans overflow-hidden bg-slate-100 text-slate-800">
+    <div className="h-screen supports-[height:100dvh]:h-[100dvh] flex flex-col font-sans overflow-hidden bg-slate-100 text-slate-800">
       
       {/* HEADER PHÒNG THI MOCK TEST */}
       <header className="h-16 bg-white shadow-xs flex items-center justify-between px-3 md:px-6 z-20 shrink-0 border-b border-slate-200/80">
         <div className="flex items-center gap-2 md:gap-3 min-w-0">
           <button 
             onClick={() => {
-              if (resultRecord || window.confirm("Thoát bài thi sẽ hủy toàn bộ tiến trình làm bài?")) {
+              if (resultRecord) {
                 navigate('/mock-test');
+              } else {
+                setConfirmModal({
+                  type: 'leave',
+                  title: 'Thoát phòng thi Mock Test?',
+                  message: 'Tiến trình hiện tại đang được lưu nháp trên thiết bị. Bạn có muốn quay lại danh sách đề thi không?',
+                  confirmLabel: 'Rời phòng thi',
+                  danger: true,
+                });
               }
             }} 
-            className="p-2 bg-slate-50 text-slate-500 hover:bg-rose-50 hover:text-rose-600 rounded-xl transition-all cursor-pointer shrink-0"
+            className="p-2 min-w-[40px] min-h-[40px] bg-slate-50 text-slate-500 hover:bg-rose-50 hover:text-rose-600 rounded-xl transition-all cursor-pointer shrink-0"
             title="Quay lại danh sách đề thi"
           >
              ←
@@ -390,15 +433,15 @@ const MockTestSplitScreen = () => {
       </div>
 
       {/* VÙNG CHIA ĐÔI MÀN HÌNH WORKSPACE (SPLIT SCREEN) */}
-      <div className="flex-1 flex flex-col md:flex-row overflow-hidden relative p-2 md:p-4 gap-2 md:gap-4">
+      <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden relative p-2 md:p-4 gap-2 md:gap-4">
         
         {/* CỘT TRÁI: ĐỀ THI PDF (VÀ AUDIO PLAYER NẾU LÀ ĐỀ LISTENING) */}
-        <div className={`w-full md:w-1/2 h-full flex flex-col overflow-hidden relative ${
+        <div className={`w-full md:w-1/2 h-full min-h-0 flex flex-col overflow-hidden relative ${
           mobileTab === 'content' ? 'flex' : 'hidden md:flex'
         }`}>
           {/* NẾU LÀ ĐỀ LISTENING: HIỂN THỊ THANH AUDIO CHUYÊN NGHIỆP TRÊN ĐẦU */}
           {testDetails.type === 'LISTENING' && (
-            <div className="mb-2 p-3 bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 text-white rounded-2xl border border-purple-800/60 shadow-xs shrink-0 flex flex-col gap-1.5">
+            <div className="mb-2 p-3 bg-purple-950 bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 text-white rounded-2xl border border-purple-800/60 shadow-xs shrink-0 flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="p-1.5 bg-purple-500/20 text-purple-300 rounded-lg text-sm">🎧</span>
@@ -457,10 +500,22 @@ const MockTestSplitScreen = () => {
         </div>
 
         {/* CỘT PHẢI: PHIẾU LÀM BÀI HOẶC BƯỚC 2 TRÍCH XUẤT TỪ VỰNG HOẶC BƯỚC 3 BẢNG ĐIỂM */}
-        <div className={`w-full md:w-1/2 h-full flex flex-col bg-white rounded-2xl md:rounded-3xl border border-slate-200/80 overflow-hidden shadow-xs ${
+        <div className={`w-full md:w-1/2 h-full min-h-0 flex flex-col bg-white rounded-2xl md:rounded-3xl border border-slate-200/80 overflow-hidden shadow-xs ${
           mobileTab === 'questions' ? 'flex' : 'hidden md:flex'
         }`}>
-           
+           {noticeBanner && (
+             <div className="p-3 bg-rose-50 border-b border-rose-200 text-rose-800 text-xs flex items-center justify-between gap-2 shrink-0">
+               <span className="font-bold">⚠️ {noticeBanner}</span>
+               <button
+                 type="button"
+                 onClick={() => setNoticeBanner(null)}
+                 className="px-2 py-1 text-rose-600 hover:bg-rose-100 rounded-lg font-bold cursor-pointer"
+               >
+                 ✕
+               </button>
+             </div>
+           )}
+
            {/* BƯỚC 1: LÀM BÀI MOCK TEST */}
            {!resultRecord ? (
              <>
@@ -521,6 +576,8 @@ const MockTestSplitScreen = () => {
                {questionFloatingMenu.visible && (
                  <div
                    style={{ left: `${Math.min(window.innerWidth - 160, Math.max(160, questionFloatingMenu.x))}px`, top: `${questionFloatingMenu.y}px` }}
+                   onMouseDown={(e) => e.preventDefault()}
+                   onTouchStart={(e) => e.preventDefault()}
                    className="fixed z-50 -translate-x-1/2 flex items-center gap-1 bg-slate-900/95 backdrop-blur-md text-white px-2 py-1 rounded-xl shadow-2xl border border-slate-700 text-xs animate-in fade-in zoom-in-95 duration-150"
                  >
                    <button
@@ -557,7 +614,7 @@ const MockTestSplitScreen = () => {
                  ref={questionSheetRef}
                  onMouseUp={handleQuestionMouseUp}
                  onClick={handleQuestionSheetClick}
-                 className="flex-1 overflow-y-auto p-3 md:p-5 space-y-3 md:space-y-3.5 custom-scrollbar bg-slate-50/50 select-text"
+                 className="flex-1 min-h-0 overflow-y-auto p-3 md:p-5 space-y-3 md:space-y-3.5 custom-scrollbar bg-slate-50/50 select-text"
                >
                   {[...Array(40)].map((_, i) => {
                     const num = i + 1;
@@ -594,9 +651,13 @@ const MockTestSplitScreen = () => {
                             placeholder="Nhập đáp án..."
                             value={currentVal}
                             disabled={hasNoQuestions}
+                            autoComplete="off"
+                            autoCorrect="off"
+                            autoCapitalize="off"
+                            spellCheck={false}
                             onChange={(e) => handleAnswerChange(num, e.target.value)}
                             onFocus={() => setActiveQuestionNum(num)}
-                            className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-blue-600 focus:bg-white transition-all uppercase font-bold text-slate-800 disabled:opacity-50 placeholder:normal-case placeholder:font-normal"
+                            className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-base md:text-xs focus:outline-none focus:border-blue-600 focus:bg-white transition-all uppercase font-bold text-slate-800 disabled:opacity-50 placeholder:normal-case placeholder:font-normal"
                           />
                         </div>
                       </div>
@@ -636,7 +697,7 @@ const MockTestSplitScreen = () => {
            ) : testDetails.type === 'READING' && !vocabSaved ? (
              
              /* BƯỚC 2: YÊU CẦU NHẬP TỪ 5 ĐẾN 10 TỪ VỰNG (CHỈ ÁP DỤNG BÀI READING) */
-             <div className="flex-1 flex flex-col p-4 md:p-6 overflow-y-auto custom-scrollbar space-y-5 animate-[fadeIn_0.3s_ease-out]">
+             <div className="flex-1 min-h-0 flex flex-col p-4 md:p-6 overflow-y-auto custom-scrollbar space-y-5 animate-[fadeIn_0.3s_ease-out]">
                <div className="bg-amber-50 p-4 rounded-2xl border border-amber-200/80 space-y-1">
                  <h3 className="text-sm font-black text-amber-900 flex items-center gap-2">
                    <span>📝</span> Trích Xuất Từ Vựng Đề Reading
@@ -735,6 +796,43 @@ const MockTestSplitScreen = () => {
         </div>
 
       </div>
+
+      {/* IN-PAGE CONFIRM MODAL (WebView/Safari/iOS Safe) */}
+      {confirmModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white max-w-md w-full rounded-3xl border border-slate-200 shadow-2xl p-6 space-y-4">
+            <h3 className="text-base font-black text-slate-900">{confirmModal.title}</h3>
+            <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">{confirmModal.message}</p>
+            <div className="flex flex-col-reverse sm:flex-row gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmModal(null)}
+                className="flex-1 min-h-[44px] px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer transition-all"
+              >
+                Hủy / Tiếp tục làm
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirmModal.type === 'submit') {
+                    executeSubmit();
+                  } else {
+                    setConfirmModal(null);
+                    navigate('/mock-test');
+                  }
+                }}
+                className={`flex-1 min-h-[44px] px-4 py-2.5 text-white rounded-xl text-xs font-black cursor-pointer transition-all ${
+                  confirmModal.danger
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : 'bg-blue-600 hover:bg-blue-700'
+                }`}
+              >
+                {confirmModal.confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

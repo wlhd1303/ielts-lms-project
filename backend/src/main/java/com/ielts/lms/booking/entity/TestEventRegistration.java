@@ -44,6 +44,9 @@ public class TestEventRegistration {
     @Column(name = "exam_submitted_at")
     private Timestamp examSubmittedAt;
 
+    @Column(name = "auto_finalized")
+    private Boolean autoFinalized = false;
+
     @Column(name = "student_answers", columnDefinition = "LONGTEXT")
     private String studentAnswers;
 

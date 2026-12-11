@@ -17,6 +17,14 @@ const cleanApiUrl = (): string => {
 
 const backendUrl = cleanApiUrl();
 
+export const getBackendBaseUrl = (): string => backendUrl;
+
+const isInActiveExamRoute = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  const path = window.location.pathname || '';
+  return path.startsWith('/exam/') || path.startsWith('/booking/exam/') || path.startsWith('/mock-test/');
+};
+
 // Khởi tạo instance của axios
 const axiosClient = axios.create({
   baseURL: backendUrl,
@@ -61,9 +69,14 @@ axiosClient.interceptors.response.use(
     // BƯỚC FIX LỖI: Chỉ thực hiện parse nếu chuỗi có nội dung thực sự
     if (typeof data === 'string' && data.trim() !== '') {
       // Nếu Backend hoặc Render trả về trang HTML (ví dụ server đang khởi động lại hoặc 404/502)
-      if (data.startsWith('<!doctype') || data.startsWith('<!DOCTYPE') || data.startsWith('<html')) {
+      const trimmedLower = data.trim().toLowerCase();
+      if (trimmedLower.startsWith('<!doctype') || trimmedLower.startsWith('<html')) {
         console.warn("Cảnh báo: Backend trả về trang HTML thay vì JSON. Có thể server Render đang khởi động.");
-        return [];
+        const method = (response.config?.method || 'get').toLowerCase();
+        if (method === 'get') {
+          return [];
+        }
+        return Promise.reject(new Error('Máy chủ đang khởi động lại hoặc kết nối gián đoạn. Vui lòng thử lại sau vài giây.'));
       }
       try {
         data = JSON.parse(data);
@@ -98,10 +111,12 @@ axiosClient.interceptors.response.use(
     ) {
       const refreshToken = localStorage.getItem('refreshToken');
       if (!refreshToken) {
-        localStorage.removeItem('token');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('role');
-        window.location.href = '/login';
+        if (!isInActiveExamRoute()) {
+          localStorage.removeItem('token');
+          localStorage.removeItem('refreshToken');
+          localStorage.removeItem('role');
+          window.location.href = '/login';
+        }
         return Promise.reject(error);
       }
 
@@ -137,10 +152,12 @@ axiosClient.interceptors.response.use(
         return axiosClient(originalRequest);
       } catch (refreshErr) {
         processQueue(refreshErr, null);
-        localStorage.removeItem('token');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('role');
-        window.location.href = '/login';
+        if (!isInActiveExamRoute()) {
+          localStorage.removeItem('token');
+          localStorage.removeItem('refreshToken');
+          localStorage.removeItem('role');
+          window.location.href = '/login';
+        }
         return Promise.reject(refreshErr);
       } finally {
         isRefreshing = false;

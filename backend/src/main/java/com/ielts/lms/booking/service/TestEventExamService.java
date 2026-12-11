@@ -324,6 +324,8 @@ public class TestEventExamService {
             ));
         }
 
+        Map<String, String> savedAnswers = parseSavedAnswers(registration.getStudentAnswers());
+
         return StartExamResponseDto.builder()
                 .registrationId(registration.getId())
                 .eventId(event.getId())
@@ -335,11 +337,103 @@ public class TestEventExamService {
                 .startedAt(startedAt)
                 .deadline(deadline)
                 .remainingSeconds(Math.max(0, remainingSeconds))
+                .serverTime(serverTime)
+                .savedAnswers(savedAnswers)
                 .pdfUrl(event.getPdfUrl())
                 .audioUrl(event.getAudioUrl())
                 .passageText(event.getPassageText())
                 .questions(studentQuestions)
                 .build();
+    }
+
+    private Map<String, String> parseSavedAnswers(String rawJson) {
+        if (rawJson == null || rawJson.trim().isEmpty()) {
+            return new LinkedHashMap<>();
+        }
+        try {
+            Map<String, String> parsed = objectMapper.readValue(rawJson, new TypeReference<LinkedHashMap<String, String>>() {});
+            return parsed != null ? parsed : new LinkedHashMap<>();
+        } catch (Exception e) {
+            log.warn("Không thể parse studentAnswers JSON: {}", e.getMessage());
+            return new LinkedHashMap<>();
+        }
+    }
+
+    private int countNonBlankAnswers(Map<String, String> answers) {
+        if (answers == null || answers.isEmpty()) {
+            return 0;
+        }
+        int count = 0;
+        for (String value : answers.values()) {
+            if (value != null && !value.trim().isEmpty()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Lưu nháp đáp án tự động trong quá trình làm bài (2-tier auto-save)
+     */
+    @Transactional
+    public Map<String, Object> saveExamDraft(Long shiftId, SubmitEventExamDto dto, User user) {
+        shiftRepository.findById(shiftId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy ca thi ID " + shiftId));
+
+        TestEventRegistration registration = registrationRepository.findByShiftIdAndUserId(shiftId, user.getId())
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin đăng ký ca thi của bạn!"));
+
+        if (registration.getExamSubmittedAt() != null
+                || "SUBMITTED".equals(registration.getStatus())
+                || "ATTENDED".equals(registration.getStatus())) {
+            return Map.of(
+                    "saved", false,
+                    "status", "ALREADY_SUBMITTED",
+                    "savedCount", 0
+            );
+        }
+
+        if (registration.getExamStartedAt() == null) {
+            throw new RuntimeException("Bạn chưa bắt đầu làm bài thi!");
+        }
+
+        Map<String, String> existing = parseSavedAnswers(registration.getStudentAnswers());
+        Map<String, String> incoming = dto != null && dto.getAnswers() != null ? dto.getAnswers() : Collections.emptyMap();
+
+        Map<String, String> merged;
+        if (incoming.isEmpty() || (countNonBlankAnswers(incoming) == 0 && countNonBlankAnswers(existing) > 0)) {
+            merged = existing;
+        } else {
+            merged = new LinkedHashMap<>(existing);
+            for (Map.Entry<String, String> entry : incoming.entrySet()) {
+                if (entry.getKey() != null && !entry.getKey().trim().isEmpty() && entry.getValue() != null) {
+                    merged.put(entry.getKey().trim(), entry.getValue());
+                }
+            }
+            try {
+                registration.setStudentAnswers(objectMapper.writeValueAsString(merged));
+                registrationRepository.save(registration);
+            } catch (Exception e) {
+                log.error("Lỗi lưu nháp bài thi cho đăng ký ID {}", registration.getId(), e);
+                throw new RuntimeException("Không thể lưu nháp bài thi", e);
+            }
+        }
+
+        return Map.of(
+                "saved", true,
+                "status", "IN_PROGRESS",
+                "savedCount", countNonBlankAnswers(merged),
+                "serverTime", LocalDateTime.now(VN_ZONE).toString()
+        );
+    }
+
+    private boolean isWithinAutoFinalizeGraceWindow(TestEventRegistration reg, TestEvent event, LocalDateTime now) {
+        if (!Boolean.TRUE.equals(reg.getAutoFinalized()) || reg.getExamStartedAt() == null) {
+            return false;
+        }
+        int duration = event.getDurationMinutes() != null ? event.getDurationMinutes() : 60;
+        LocalDateTime graceDeadline = reg.getExamStartedAt().toLocalDateTime().plusMinutes(duration + 15);
+        return !now.isAfter(graceDeadline);
     }
 
     /**
@@ -354,7 +448,33 @@ public class TestEventExamService {
         TestEventRegistration registration = registrationRepository.findByShiftIdAndUserId(shiftId, user.getId())
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin đăng ký ca thi của bạn!"));
 
+        LocalDateTime serverTime = LocalDateTime.now(VN_ZONE);
+        Map<String, String> existingSaved = parseSavedAnswers(registration.getStudentAnswers());
+        Map<String, String> incomingAnswers = dto != null && dto.getAnswers() != null ? dto.getAnswers() : Collections.emptyMap();
+        Integer duration = event.getDurationMinutes() != null ? event.getDurationMinutes() : 60;
+
         if (registration.getExamSubmittedAt() != null) {
+            if (isWithinAutoFinalizeGraceWindow(registration, event, serverTime)) {
+                Map<String, String> rescueMerged = new LinkedHashMap<>(existingSaved);
+                for (Map.Entry<String, String> entry : incomingAnswers.entrySet()) {
+                    if (entry.getKey() == null || entry.getValue() == null) continue;
+                    String key = entry.getKey().trim();
+                    String incomingVal = entry.getValue();
+                    if (key.isEmpty() || incomingVal.trim().isEmpty()) continue;
+                    String prevVal = rescueMerged.get(key);
+                    if (prevVal == null || prevVal.trim().isEmpty()) {
+                        rescueMerged.put(key, incomingVal);
+                    }
+                }
+                int existingNonBlank = countNonBlankAnswers(existingSaved);
+                int rescueNonBlank = countNonBlankAnswers(rescueMerged);
+                if (rescueNonBlank > existingNonBlank) {
+                    log.info("Cập nhật cứu bài nộp trễ một lần trong thời gian ân hạn cho đăng ký ID {} ({} -> {} câu)",
+                            registration.getId(), existingNonBlank, rescueNonBlank);
+                    registration.setAutoFinalized(false);
+                    return gradeAndFinalizeRegistration(registration, event, shiftId, rescueMerged, serverTime);
+                }
+            }
             return getMyExamResult(registration.getId(), user);
         }
 
@@ -362,10 +482,27 @@ public class TestEventExamService {
             throw new RuntimeException("Bạn chưa bấm bắt đầu làm bài thi!");
         }
 
-        LocalDateTime serverTime = LocalDateTime.now(VN_ZONE);
-        Map<String, String> studentAnswers = dto != null && dto.getAnswers() != null ? dto.getAnswers() : Collections.emptyMap();
+        LocalDateTime startedAt = registration.getExamStartedAt().toLocalDateTime();
+        LocalDateTime deadline = startedAt.plusMinutes(duration);
+        LocalDateTime graceDeadline = startedAt.plusMinutes(duration + 15);
 
-        return gradeAndFinalizeRegistration(registration, event, shiftId, studentAnswers, serverTime);
+        if (serverTime.isAfter(graceDeadline)) {
+            log.warn("Nộp bài quá hạn ân hạn (+15p) cho đăng ký ID {}: chỉ chấm các đáp án đã lưu trước đó", registration.getId());
+            registration.setAutoFinalized(false);
+            return gradeAndFinalizeRegistration(registration, event, shiftId, existingSaved, deadline);
+        }
+
+        Map<String, String> mergedAnswers = new LinkedHashMap<>(existingSaved);
+        if (countNonBlankAnswers(incomingAnswers) > 0) {
+            for (Map.Entry<String, String> entry : incomingAnswers.entrySet()) {
+                if (entry.getKey() != null && !entry.getKey().trim().isEmpty() && entry.getValue() != null) {
+                    mergedAnswers.put(entry.getKey().trim(), entry.getValue());
+                }
+            }
+        }
+
+        registration.setAutoFinalized(false);
+        return gradeAndFinalizeRegistration(registration, event, shiftId, mergedAnswers, serverTime);
     }
 
     /**
@@ -375,14 +512,7 @@ public class TestEventExamService {
     public void autoFinalizeExpiredExam(TestEventRegistration registration, TestEvent event, TestEventShift shift) {
         if (registration.getExamSubmittedAt() != null) return;
 
-        Map<String, String> studentAnswers = Collections.emptyMap();
-        if (registration.getStudentAnswers() != null && !registration.getStudentAnswers().trim().isEmpty()) {
-            try {
-                studentAnswers = objectMapper.readValue(registration.getStudentAnswers(), new TypeReference<Map<String, String>>() {});
-            } catch (Exception e) {
-                log.error("Lỗi parse studentAnswers khi tự động thu bài", e);
-            }
-        }
+        Map<String, String> studentAnswers = parseSavedAnswers(registration.getStudentAnswers());
 
         LocalDateTime startedAt = registration.getExamStartedAt() != null 
                 ? registration.getExamStartedAt().toLocalDateTime() 
@@ -390,6 +520,7 @@ public class TestEventExamService {
         Integer duration = event.getDurationMinutes() != null ? event.getDurationMinutes() : 60;
         LocalDateTime deadline = startedAt.plusMinutes(duration);
 
+        registration.setAutoFinalized(true);
         gradeAndFinalizeRegistration(registration, event, shift.getId(), studentAnswers, deadline);
     }
 
@@ -472,10 +603,14 @@ public class TestEventExamService {
         try {
             registration.setStudentAnswers(objectMapper.writeValueAsString(studentAnswers));
         } catch (Exception e) {
-            log.error("Lỗi parse studentAnswers JSON", e);
+            log.error("Lỗi serialize studentAnswers JSON cho đăng ký ID {}", registration.getId(), e);
+            throw new RuntimeException("Không thể lưu bài làm thí sinh", e);
         }
 
         registrationRepository.save(registration);
+
+        boolean withholdReview = isWithinAutoFinalizeGraceWindow(registration, event, LocalDateTime.now(VN_ZONE));
+        boolean allowReview = !withholdReview && Boolean.TRUE.equals(event.getAllowReview());
 
         return ExamSubmissionResultDto.builder()
                 .registrationId(registration.getId())
@@ -492,8 +627,8 @@ public class TestEventExamService {
                 .overallScore(overallBand)
                 .submittedAt(submitTime)
                 .feedback(registration.getFeedback())
-                .allowReview(event.getAllowReview())
-                .reviewDetails(Boolean.TRUE.equals(event.getAllowReview()) ? reviewList : null)
+                .allowReview(allowReview)
+                .reviewDetails(allowReview ? reviewList : null)
                 .build();
     }
 
@@ -512,6 +647,7 @@ public class TestEventExamService {
 
         reg.setExamStartedAt(null);
         reg.setExamSubmittedAt(null);
+        reg.setAutoFinalized(false);
         reg.setStudentAnswers(null);
         reg.setStatus("REGISTERED");
         reg.setListeningCorrectCount(0);
@@ -553,6 +689,7 @@ public class TestEventExamService {
             }
             reg.setExamStartedAt(null);
             reg.setExamSubmittedAt(null);
+            reg.setAutoFinalized(false);
             reg.setStudentAnswers(null);
             reg.setStatus("REGISTERED");
             reg.setListeningCorrectCount(0);
@@ -597,9 +734,11 @@ public class TestEventExamService {
             }
         }
 
-        // Admin luôn được xem chi tiết bài làm; học viên xem khi allowReview = true
+        // Admin luôn được xem chi tiết bài làm; học viên xem khi allowReview = true (ẩn tạm thời trong 15p ân hạn nếu bị autoFinalize để chống gian lận đáp án)
+        boolean withholdReview = !isAdmin && isWithinAutoFinalizeGraceWindow(reg, event, LocalDateTime.now(VN_ZONE));
+        boolean effectiveAllowReview = !withholdReview && Boolean.TRUE.equals(event.getAllowReview());
         List<ExamSubmissionResultDto.QuestionReviewDetailDto> reviewList = null;
-        if (isAdmin || Boolean.TRUE.equals(event.getAllowReview())) {
+        if (isAdmin || effectiveAllowReview) {
             List<TestEventQuestion> questions = questionRepository.findByTestEventIdOrderBySkillAscQuestionNumberAsc(event.getId());
             Map<String, Boolean> evaluationMap = IeltsAnswerGrader.evaluateAllQuestions(questions, studentAnswers, objectMapper);
             reviewList = new ArrayList<>();
@@ -634,7 +773,7 @@ public class TestEventExamService {
                 .overallScore(reg.getOverallScore())
                 .submittedAt(reg.getExamSubmittedAt() != null ? reg.getExamSubmittedAt().toLocalDateTime() : null)
                 .feedback(reg.getFeedback())
-                .allowReview(event.getAllowReview())
+                .allowReview(isAdmin ? event.getAllowReview() : effectiveAllowReview)
                 .reviewDetails(reviewList)
                 .build();
     }

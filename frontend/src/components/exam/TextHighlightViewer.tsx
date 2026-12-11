@@ -109,6 +109,7 @@ export default function TextHighlightViewer({
 }: TextHighlightViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const textContentRef = useRef<HTMLDivElement>(null);
+  const touchDetectTimerRef = useRef<number | null>(null);
   const [toolbarPos, setToolbarPos] = useState<{ top: number; left: number } | null>(null);
   const [pendingRange, setPendingRange] = useState<HighlightRange | null>(null);
   const [highlights, setHighlights] = useState<HighlightRange[]>(() =>
@@ -144,10 +145,10 @@ export default function TextHighlightViewer({
     [storageKey, content]
   );
 
-  // Lắng nghe sự kiện bôi đen văn bản để hiển thị Floating Toolbar
-  const handleMouseUp = () => {
+  // Lắng nghe sự kiện bôi đen văn bản để hiển thị Floating Toolbar (chuột + cảm ứng iOS/Android)
+  const detectTextSelection = useCallback(() => {
     const selection = window.getSelection();
-    if (!selection || selection.isCollapsed || !selection.toString().trim()) {
+    if (!selection || selection.isCollapsed || !selection.toString().trim() || selection.rangeCount === 0) {
       setToolbarPos(null);
       setPendingRange(null);
       return;
@@ -179,7 +180,28 @@ export default function TextHighlightViewer({
       setToolbarPos(null);
       setPendingRange(null);
     }
+  }, [content]);
+
+  const handleMouseUp = () => {
+    detectTextSelection();
   };
+
+  const handleTouchEnd = () => {
+    if (touchDetectTimerRef.current !== null) {
+      window.clearTimeout(touchDetectTimerRef.current);
+    }
+    touchDetectTimerRef.current = window.setTimeout(() => {
+      detectTextSelection();
+    }, 120);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (touchDetectTimerRef.current !== null) {
+        window.clearTimeout(touchDetectTimerRef.current);
+      }
+    };
+  }, []);
 
   // Tự động ẩn toolbar khi người dùng hủy bôi đen
   useEffect(() => {
@@ -301,14 +323,26 @@ export default function TextHighlightViewer({
   }, [content, highlights, removeHighlightAt]);
 
   return (
-    <div className="relative flex flex-col h-full bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-sm">
+    <div className="relative flex flex-col h-full min-h-0 bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-sm">
       {/* Header thanh công cụ đọc bài */}
-      <div className="px-5 py-3 bg-slate-50 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+      <div className="px-4 md:px-5 py-2.5 md:py-3 bg-slate-50 border-b border-slate-100 flex items-center justify-between gap-2 flex-wrap shrink-0 sticky top-0 z-20">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-base shrink-0">📖</span>
           <span className="text-xs font-black uppercase text-slate-800 tracking-wider line-clamp-1">{title}</span>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          {pendingRange && (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onTouchStart={(e) => e.preventDefault()}
+              onClick={applyHighlight}
+              className="text-xs font-black px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-900 rounded-xl shadow-sm transition-all cursor-pointer flex items-center gap-1"
+              title="Highlight đoạn văn bản đã bôi đen (Ctrl+H)"
+            >
+              <span>🖍️ Highlight đoạn đã chọn</span>
+            </button>
+          )}
           {highlights.length > 0 && (
             <span className="text-[10px] font-bold px-2 py-0.5 bg-yellow-100 text-yellow-800 rounded-lg border border-yellow-200">
               🖍️ {highlights.length} điểm highlight
@@ -332,7 +366,8 @@ export default function TextHighlightViewer({
       <div
         ref={containerRef}
         onMouseUp={handleMouseUp}
-        className="relative flex-1 p-6 md:p-8 overflow-y-auto custom-scrollbar select-text text-slate-800 leading-relaxed text-sm md:text-base font-serif"
+        onTouchEnd={handleTouchEnd}
+        className="relative flex-1 min-h-0 p-6 md:p-8 overflow-y-auto custom-scrollbar select-text text-slate-800 leading-relaxed text-sm md:text-base font-serif"
       >
         {/* Floating Toolbar khi bôi đen */}
         {toolbarPos && (

@@ -427,7 +427,7 @@ export default function BookingHub() {
         {activeTab === 'support' && (
           <div className="space-y-8 animate-fadeIn">
             {/* Banner giới thiệu */}
-            <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 text-white p-6 sm:p-8 rounded-3xl shadow-sm relative overflow-hidden">
+            <div className="bg-blue-600 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 text-white p-6 sm:p-8 rounded-3xl shadow-sm relative overflow-hidden">
               <div className="relative z-10 max-w-2xl space-y-2">
                 <span className="px-3 py-1 bg-white/20 backdrop-blur-md rounded-full text-[11px] font-black uppercase tracking-wider">
                   ⚡ Kèm 1-1 Học Viên Chủ Động
@@ -727,7 +727,7 @@ export default function BookingHub() {
         {activeTab === 'events' && (
           <div className="space-y-8 animate-fadeIn">
             {/* Banner giới thiệu */}
-            <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-blue-600 text-white p-6 sm:p-8 rounded-3xl shadow-sm relative overflow-hidden">
+            <div className="bg-indigo-600 bg-gradient-to-r from-indigo-600 via-purple-600 to-blue-600 text-white p-6 sm:p-8 rounded-3xl shadow-sm relative overflow-hidden">
               <div className="relative z-10 max-w-2xl space-y-2">
                 <span className="px-3 py-1 bg-white/20 backdrop-blur-md rounded-full text-[11px] font-black uppercase tracking-wider">
                   🎯 IELTS Mock Test & Workshop
