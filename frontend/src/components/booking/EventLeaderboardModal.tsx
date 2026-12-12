@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   bookingService, 
   type EventLeaderboardData, 
@@ -29,6 +29,9 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [pendingConfirmAction, setPendingConfirmAction] = useState<'regrade' | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const prevOpenEventRef = useRef<string>('');
 
   const fetchLeaderboard = async () => {
     try {
@@ -44,9 +47,33 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
   };
 
   useEffect(() => {
-    if (isOpen && eventId) {
-      fetchLeaderboard();
+    const key = isOpen && eventId ? `${eventId}` : '';
+    if (!key) {
+      prevOpenEventRef.current = '';
+      setSelectedShiftId(undefined);
+      setSelectedSkill('OVERALL');
+      setSearchTerm('');
+      setPendingConfirmAction(null);
+      setActionError(null);
+      setError(null);
+      return;
     }
+    if (prevOpenEventRef.current !== key) {
+      prevOpenEventRef.current = key;
+      if (selectedShiftId !== undefined || selectedSkill !== 'OVERALL' || searchTerm !== '') {
+        setSelectedShiftId(undefined);
+        setSelectedSkill('OVERALL');
+        setSearchTerm('');
+        setPendingConfirmAction(null);
+        setActionError(null);
+        setError(null);
+        return;
+      }
+      setPendingConfirmAction(null);
+      setActionError(null);
+      setError(null);
+    }
+    void fetchLeaderboard();
   }, [isOpen, eventId, selectedShiftId, selectedSkill]);
 
   const showToast = (msg: string) => {
@@ -59,27 +86,29 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
     if (!data) return;
     try {
       setActionLoading(true);
+      setActionError(null);
       const nextState = !data.isPublic;
       const res = await bookingService.toggleLeaderboardVisibilityAdmin(eventId, nextState);
       setData(prev => prev ? { ...prev, isPublic: res.isPublic } : null);
       showToast(res.isPublic ? '🟢 Đã CÔNG KHAI Bảng Xếp Hạng cho học viên!' : '🔒 Đã ẨN Bảng Xếp Hạng tạm thời.');
     } catch (err: any) {
-      alert('Lỗi cập nhật trạng thái: ' + (err?.response?.data?.message || err.message));
+      setActionError('Lỗi cập nhật trạng thái: ' + (err?.response?.data?.message || err.message));
     } finally {
       setActionLoading(false);
     }
   };
 
   // Regrade All (Admin)
-  const handleRegradeAll = async () => {
-    if (!window.confirm('Bạn có chắc chắn muốn chấm lại toàn bộ bài thi của đợt này theo đáp án mới nhất?')) return;
+  const executeRegradeAll = async () => {
+    setPendingConfirmAction(null);
     try {
       setActionLoading(true);
+      setActionError(null);
       const res = await bookingService.regradeAllAdmin(eventId);
       showToast(`🎉 Đã chấm lại thành công ${res.count} bài thi! Bảng điểm đã tự cập nhật.`);
       await fetchLeaderboard();
     } catch (err: any) {
-      alert('Lỗi chấm lại: ' + (err?.response?.data?.message || err.message));
+      setActionError('Lỗi chấm lại: ' + (err?.response?.data?.message || err.message));
     } finally {
       setActionLoading(false);
     }
@@ -89,6 +118,7 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
   const handleExportCsv = async () => {
     try {
       setActionLoading(true);
+      setActionError(null);
       const blob = await bookingService.exportLeaderboardCsvAdmin(eventId, selectedShiftId);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -97,16 +127,18 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
       document.body.appendChild(a);
       a.click();
       a.remove();
-      window.URL.revokeObjectURL(url);
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 60000);
       showToast('📥 Đã xuất file CSV thành công!');
     } catch (err: any) {
-      alert('Lỗi xuất file CSV: ' + (err?.response?.data?.message || err.message));
+      setActionError('Lỗi xuất file CSV: ' + (err?.response?.data?.message || err.message));
     } finally {
       setActionLoading(false);
     }
   };
 
   if (!isOpen) return null;
+
+  const effectiveShifts = shifts.length > 0 ? shifts : (data?.shifts || []);
 
   // Lọc theo search term
   const filteredRankings = (data?.rankings || []).filter(item => {
@@ -119,10 +151,22 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
     );
   });
 
+  const formatScore = (val: number | null | undefined): string =>
+    typeof val === 'number' && Number.isFinite(val) ? val.toFixed(1) : '-';
+
   const getScoreDisplay = (item: EventLeaderboardItem) => {
-    if (selectedSkill === 'READING') return item.scoreReading !== undefined ? item.scoreReading.toFixed(1) : '-';
-    if (selectedSkill === 'LISTENING') return item.scoreListening !== undefined ? item.scoreListening.toFixed(1) : '-';
-    return item.overallScore !== undefined ? item.overallScore.toFixed(1) : (item.scoreReading || item.scoreListening || '-');
+    if (selectedSkill === 'READING') return formatScore(item.scoreReading);
+    if (selectedSkill === 'LISTENING') return formatScore(item.scoreListening);
+    if (typeof item.overallScore === 'number' && Number.isFinite(item.overallScore)) {
+      return item.overallScore.toFixed(1);
+    }
+    if (typeof item.scoreReading === 'number' && Number.isFinite(item.scoreReading)) {
+      return item.scoreReading.toFixed(1);
+    }
+    if (typeof item.scoreListening === 'number' && Number.isFinite(item.scoreListening)) {
+      return item.scoreListening.toFixed(1);
+    }
+    return '-';
   };
 
   return (
@@ -192,7 +236,7 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={handleRegradeAll}
+                onClick={() => setPendingConfirmAction('regrade')}
                 disabled={actionLoading}
                 className="px-3 py-1 rounded-xl text-xs font-bold bg-white text-indigo-700 border border-indigo-200 hover:bg-indigo-100/70 transition-all cursor-pointer flex items-center gap-1 shadow-2xs"
                 title="Chấm lại toàn bộ thí sinh theo đáp án đúng mới nhất"
@@ -212,6 +256,47 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
           </div>
         )}
 
+        {/* INLINE CONFIRMATION BANNER (SAFARI/WEBVIEW SAFE) */}
+        {pendingConfirmAction === 'regrade' && (
+          <div className="px-4 py-2.5 bg-amber-50 border-b border-amber-200 flex items-center justify-between gap-2 shrink-0 flex-wrap">
+            <span className="text-xs font-bold text-amber-950">
+              ⚠️ Bạn có chắc chắn muốn chấm lại toàn bộ bài thi của đợt này theo đáp án mới nhất?
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingConfirmAction(null)}
+                disabled={actionLoading}
+                className="px-3 py-1 rounded-xl text-xs font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={executeRegradeAll}
+                disabled={actionLoading}
+                className="px-3 py-1 rounded-xl text-xs font-black bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer"
+              >
+                Xác nhận chấm lại
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* INLINE ACTION ERROR BANNER */}
+        {actionError && (
+          <div className="px-4 py-2 bg-rose-50 border-b border-rose-200 flex items-center justify-between gap-2 shrink-0">
+            <span className="text-xs font-bold text-rose-700">⚠️ {actionError}</span>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="text-xs font-bold text-rose-600 hover:bg-rose-100 px-2 py-0.5 rounded-lg cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
         {/* BỘ LỌC CA THI & KỸ NĂNG + TÌM KIẾM */}
         <div className="p-3 md:px-5 md:py-3 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0 flex-wrap">
           <div className="flex items-center gap-2 flex-wrap">
@@ -226,7 +311,7 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
               >
                 Tất cả ca
               </button>
-              {shifts.map((sh) => (
+              {effectiveShifts.map((sh) => (
                 <button
                   key={sh.id}
                   type="button"
@@ -313,10 +398,16 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
                     </span>
                   </div>
                   <div className="text-xs text-slate-500">
-                    Đúng: <strong className="text-slate-800">{data.myRank.correctCount}/40 câu</strong> • Thời gian: <strong className="text-slate-800">{data.myRank.durationMinutes} phút</strong>
+                    Đúng: <strong className="text-slate-800">{data.myRank.correctCount}/{data.myRank.totalQuestions || 40} câu</strong> • Thời gian: <strong className="text-slate-800">{data.myRank.durationMinutes} phút</strong>
                   </div>
                 </div>
               )}
+            </div>
+          ) : (data?.rankings?.length || 0) > 0 && filteredRankings.length === 0 ? (
+            <div className="h-64 flex flex-col items-center justify-center text-center p-6 space-y-2 bg-white rounded-2xl border border-slate-200">
+              <span className="text-4xl opacity-50">🔍</span>
+              <h4 className="text-sm font-black text-slate-700">Không tìm thấy thí sinh phù hợp với từ khóa tìm kiếm</h4>
+              <p className="text-xs text-slate-400 max-w-xs">Vui lòng thử lại với họ tên hoặc tên tài khoản khác.</p>
             </div>
           ) : filteredRankings.length === 0 ? (
             <div className="h-64 flex flex-col items-center justify-center text-center p-6 space-y-2 bg-white rounded-2xl border border-slate-200">
@@ -369,7 +460,7 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
                         <div className="mt-2 text-center w-full">
                           <div className="text-xs font-black text-slate-800 line-clamp-1">{data.topThree[1].fullName}</div>
                           <div className="text-xs font-black text-slate-600">Band {getScoreDisplay(data.topThree[1])}</div>
-                          <div className="text-[10px] text-slate-400">{data.topThree[1].correctCount}/40 • {data.topThree[1].durationMinutes}p</div>
+                          <div className="text-[10px] text-slate-400">{data.topThree[1].correctCount}/{data.topThree[1].totalQuestions || 40} • {data.topThree[1].durationMinutes}p</div>
                         </div>
                         {/* Cột bục */}
                         <div className="w-full h-20 md:h-24 bg-gradient-to-t from-slate-200 to-slate-100 rounded-t-2xl border-t border-x border-slate-300 mt-2 flex items-center justify-center font-black text-slate-500 text-lg shadow-inner">
@@ -391,7 +482,7 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
                         <div className="mt-2 text-center w-full">
                           <div className="text-xs md:text-sm font-black text-amber-950 line-clamp-1">{data.topThree[0].fullName}</div>
                           <div className="text-sm font-black text-amber-600">Band {getScoreDisplay(data.topThree[0])}</div>
-                          <div className="text-[10px] text-slate-500">{data.topThree[0].correctCount}/40 • {data.topThree[0].durationMinutes}p</div>
+                          <div className="text-[10px] text-slate-500">{data.topThree[0].correctCount}/{data.topThree[0].totalQuestions || 40} • {data.topThree[0].durationMinutes}p</div>
                         </div>
                         {/* Cột bục cao nhất */}
                         <div className="w-full h-28 md:h-32 bg-gradient-to-t from-amber-200 via-amber-100 to-yellow-50 rounded-t-2xl border-t border-x border-amber-300 mt-2 flex items-center justify-center font-black text-amber-700 text-2xl shadow-inner">
@@ -412,7 +503,7 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
                         <div className="mt-2 text-center w-full">
                           <div className="text-xs font-black text-slate-800 line-clamp-1">{data.topThree[2].fullName}</div>
                           <div className="text-xs font-black text-amber-800">Band {getScoreDisplay(data.topThree[2])}</div>
-                          <div className="text-[10px] text-slate-400">{data.topThree[2].correctCount}/40 • {data.topThree[2].durationMinutes}p</div>
+                          <div className="text-[10px] text-slate-400">{data.topThree[2].correctCount}/{data.topThree[2].totalQuestions || 40} • {data.topThree[2].durationMinutes}p</div>
                         </div>
                         {/* Cột bục */}
                         <div className="w-full h-16 md:h-20 bg-gradient-to-t from-amber-100 to-orange-50 rounded-t-2xl border-t border-x border-amber-200 mt-2 flex items-center justify-center font-black text-amber-800 text-lg shadow-inner">
@@ -519,7 +610,7 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
 
                             {/* Cột Số câu đúng */}
                             <td className="py-3 px-3 text-center font-bold text-slate-700">
-                              {item.correctCount}/40
+                              {item.correctCount}/{item.totalQuestions || 40}
                             </td>
 
                             {/* Cột Thời gian */}
@@ -589,7 +680,7 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
               <div>
                 <div className="text-[10px] text-indigo-200 font-bold uppercase tracking-wider">Vị trí của bạn:</div>
                 <div className="text-xs md:text-sm font-black text-white">
-                  Hạng #{data.myRank.rank} / {data.totalParticipants} thí sinh • {data.myRank.correctCount}/40 câu đúng • {data.myRank.durationMinutes} phút
+                  Hạng #{data.myRank.rank} / {data.totalParticipants} thí sinh • {data.myRank.correctCount}/{data.myRank.totalQuestions || 40} câu đúng • {data.myRank.durationMinutes} phút
                 </div>
               </div>
             </div>

@@ -968,6 +968,7 @@ export default function BookingHub() {
                     const matchedEvent = events.find((e) => e.shifts?.some((s) => s.id === reg.shift?.id));
                     const ticketEventTitle = reg.shift?.eventTitle || matchedEvent?.title;
                     const ticketEventDate = reg.shift?.eventDate || matchedEvent?.eventDate;
+                    const isOnlineExam = (reg.shift?.examFormat || matchedEvent?.examFormat) === 'ONLINE';
                     return (
                     <div
                       key={reg.id}
@@ -1054,20 +1055,24 @@ export default function BookingHub() {
                       )}
 
                       {/* Hành động ca thi */}
+                      {((reg.shift?.id && (isOnlineExam ? (reg.status === 'REGISTERED' || reg.status === 'IN_PROGRESS') : reg.status === 'REGISTERED'))
+                        || (isOnlineExam && reg.shift?.id && (reg.status === 'ATTENDED' || reg.status === 'SUBMITTED'))) && (
                       <div className="space-y-2 pt-2 border-t border-slate-100">
-                        {reg.shift?.id && (reg.status === 'REGISTERED' || reg.status === 'IN_PROGRESS') && (
+                        {reg.shift?.id && (reg.status === 'REGISTERED' || reg.status === 'IN_PROGRESS') && (isOnlineExam || reg.status === 'REGISTERED') && (
                           <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => navigate(`/exam/${reg.shift.id}`)}
-                              className="flex-1 py-2.5 px-3 bg-blue-600 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-black rounded-xl shadow-sm hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                            >
-                              <span>🚀</span>
-                              <span>Vào Phòng Thi Online</span>
-                            </button>
+                            {isOnlineExam && (
+                              <button
+                                onClick={() => navigate(`/exam/${reg.shift.id}`)}
+                                className="flex-1 py-2.5 px-3 bg-blue-600 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-black rounded-xl shadow-sm hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                              >
+                                <span>🚀</span>
+                                <span>Vào Phòng Thi Online</span>
+                              </button>
+                            )}
                             {reg.status === 'REGISTERED' && (
                               <button
                                 onClick={() => handleCancelReg(reg.id)}
-                                className="py-2.5 px-3 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-xl transition-all cursor-pointer border border-rose-200"
+                                className={`py-2.5 px-3 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-xl transition-all cursor-pointer border border-rose-200 ${!isOnlineExam ? 'w-full' : ''}`}
                               >
                                 Hủy ca
                               </button>
@@ -1075,7 +1080,7 @@ export default function BookingHub() {
                           </div>
                         )}
 
-                        {reg.shift?.id && (reg.status === 'ATTENDED' || reg.status === 'SUBMITTED') && (
+                        {isOnlineExam && reg.shift?.id && (reg.status === 'ATTENDED' || reg.status === 'SUBMITTED') && (
                           <div className="space-y-2">
                             <div className="flex items-center gap-2">
                               <button
@@ -1135,6 +1140,7 @@ export default function BookingHub() {
                           </div>
                         )}
                       </div>
+                      )}
                     </div>
                     );
                   })}

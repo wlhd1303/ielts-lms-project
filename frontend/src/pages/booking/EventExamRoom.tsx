@@ -81,7 +81,10 @@ export default function EventExamRoom() {
   const submittingRef = useRef(false);
   const storageBlockedRef = useRef(false);
   const draftSaveTimerRef = useRef<number | null>(null);
-  const deadlineLocalMsRef = useRef<number | null>(null);
+  const deadlinePerfMsRef = useRef<number | null>(null);
+  const waitTargetPerfMsRef = useRef<number | null>(null);
+  const waitExpiredTriggeredRef = useRef<boolean>(false);
+  const isTimeExpiredRef = useRef<boolean>(false);
   const autoSubmitTriggeredRef = useRef(false);
 
   const [saveStatus, setSaveStatus] = useState<
@@ -215,8 +218,16 @@ export default function EventExamRoom() {
       const res = await bookingService.getExamAccessStatus(shiftIdNum);
       setAccessStatus(res);
 
-      if (res.status === 'EARLY' && res.secondsUntilWindow) {
+      if (res.status === 'EARLY' && res.secondsUntilWindow && res.secondsUntilWindow > 0) {
+        waitTargetPerfMsRef.current = performance.now() + res.secondsUntilWindow * 1000;
+        waitExpiredTriggeredRef.current = false;
         setSecondsUntilStart(res.secondsUntilWindow);
+      } else {
+        waitTargetPerfMsRef.current = null;
+        waitExpiredTriggeredRef.current = false;
+        if (res.status === 'EARLY') {
+          setSecondsUntilStart(0);
+        }
       }
 
       if (res.status === 'IN_PROGRESS' || res.status === 'OPEN_WINDOW') {
@@ -247,21 +258,36 @@ export default function EventExamRoom() {
     }
   }, [shiftIdNum]);
 
-  // Đồng hồ đếm ngược phòng chờ (EARLY)
+  // Đồng hồ đếm ngược phòng chờ (EARLY) theo monotonic performance.now()
   useEffect(() => {
-    if (accessStatus?.status !== 'EARLY' || secondsUntilStart <= 0) return;
-    const interval = setInterval(() => {
-      setSecondsUntilStart((prev) => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          checkStatus();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [accessStatus?.status, secondsUntilStart]);
+    if (accessStatus?.status !== 'EARLY' || waitTargetPerfMsRef.current === null) return;
+
+    const syncWaitClock = () => {
+      if (waitTargetPerfMsRef.current === null) return;
+      const remaining = Math.max(0, Math.ceil((waitTargetPerfMsRef.current - performance.now()) / 1000));
+      setSecondsUntilStart(remaining);
+      if (remaining <= 0 && !waitExpiredTriggeredRef.current) {
+        waitExpiredTriggeredRef.current = true;
+        void checkStatus();
+      }
+    };
+
+    syncWaitClock();
+    const interval = window.setInterval(syncWaitClock, 1000);
+    const onWake = () => {
+      if (document.visibilityState === 'visible') {
+        syncWaitClock();
+      }
+    };
+    document.addEventListener('visibilitychange', onWake);
+    window.addEventListener('focus', syncWaitClock);
+
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onWake);
+      window.removeEventListener('focus', syncWaitClock);
+    };
+  }, [accessStatus?.status, accessStatus?.secondsUntilWindow]);
 
   const anchorDeadline = (data: StartExamResponse) => {
     let remainingMs = Math.max(0, data.remainingSeconds || 0) * 1000;
@@ -272,8 +298,9 @@ export default function EventExamRoom() {
         remainingMs = dMs - sMs;
       }
     }
-    deadlineLocalMsRef.current = Date.now() + remainingMs;
+    deadlinePerfMsRef.current = performance.now() + remainingMs;
     autoSubmitTriggeredRef.current = false;
+    isTimeExpiredRef.current = remainingMs <= 0;
     setTimeLeft(Math.max(0, Math.ceil(remainingMs / 1000)));
   };
 
@@ -439,17 +466,20 @@ export default function EventExamRoom() {
     }
   };
 
-  // Đồng hồ đếm ngược wall-clock theo deadlineLocalMsRef (chống Safari App Nap / iOS sleep drift)
+  // Đồng hồ đếm ngược monotonic theo deadlinePerfMsRef (chống chỉnh giờ máy & Safari App Nap / iOS sleep drift)
   useEffect(() => {
-    if (!examData || resultRecord || deadlineLocalMsRef.current === null) return;
+    if (!examData || resultRecord || deadlinePerfMsRef.current === null) return;
 
     const syncClock = () => {
-      if (deadlineLocalMsRef.current === null) return;
-      const remaining = Math.max(0, Math.ceil((deadlineLocalMsRef.current - Date.now()) / 1000));
+      if (deadlinePerfMsRef.current === null) return;
+      const remaining = Math.max(0, Math.ceil((deadlinePerfMsRef.current - performance.now()) / 1000));
       setTimeLeft(remaining);
-      if (remaining <= 0 && !autoSubmitTriggeredRef.current && !submittingRef.current) {
-        autoSubmitTriggeredRef.current = true;
-        handleAutoSubmit();
+      if (remaining <= 0) {
+        isTimeExpiredRef.current = true;
+        if (!autoSubmitTriggeredRef.current && !submittingRef.current) {
+          autoSubmitTriggeredRef.current = true;
+          handleAutoSubmit();
+        }
       }
     };
 
@@ -631,7 +661,7 @@ export default function EventExamRoom() {
 
   // Cập nhật đáp án & tự động lưu 2 tầng (localStorage + Server DB debounce)
   const handleAnswerChange = (key: string, value: string) => {
-    if (resultRecord) return;
+    if (resultRecord || isTimeExpiredRef.current || timeLeft <= 0 || autoSubmitTriggeredRef.current) return;
     const updated = { ...answersRef.current, [key]: value };
     answersRef.current = updated;
     setAnswers(updated);
@@ -806,7 +836,10 @@ export default function EventExamRoom() {
       setAnswers({});
       answersRef.current = {};
       isDirtyRef.current = false;
-      deadlineLocalMsRef.current = null;
+      deadlinePerfMsRef.current = null;
+      waitTargetPerfMsRef.current = null;
+      waitExpiredTriggeredRef.current = false;
+      isTimeExpiredRef.current = false;
       autoSubmitTriggeredRef.current = false;
       setSubmitError(null);
       await checkStatus();
@@ -1646,6 +1679,7 @@ export default function EventExamRoom() {
   }
 
   const isWarningTime = timeLeft <= 300;
+  const isTimeExpired = !!examData && !resultRecord && timeLeft <= 0;
   const isBoth = examData.skillType === 'BOTH';
   const activeSkill = isBoth ? currentStage : examData.skillType;
   const currentSkillQuestions = examData.questions.filter((q) => q.skill === activeSkill);
@@ -1993,6 +2027,25 @@ export default function EventExamRoom() {
         </button>
       </div>
 
+      {/* BANNER KHÓA BÀI KHI HẾT GIỜ */}
+      {isTimeExpired && !resultRecord && (
+        <div className="bg-amber-50 border-b border-amber-300 px-3 md:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20">
+          <div className="text-xs font-black text-amber-950 flex items-center gap-2">
+            <span>⏰ Đã hết giờ làm bài — Bài làm đã được khóa.</span>
+          </div>
+          {submitError && (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => executeSubmit(true)}
+              className="min-h-[36px] px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black shadow-sm cursor-pointer disabled:opacity-50"
+            >
+              {submitting ? 'Đang gửi lại...' : '🔄 Gửi lại bài thi'}
+            </button>
+          )}
+        </div>
+      )}
+
       {/* BANNER LỖI NỘP BÀI + NÚT THỬ LẠI (KHÔNG MẤT ĐÁP ÁN) */}
       {submitError && (
         <div className="bg-rose-50 border-b border-rose-200 px-3 md:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20">
@@ -2004,7 +2057,7 @@ export default function EventExamRoom() {
             <button
               type="button"
               disabled={submitting}
-              onClick={() => executeSubmit(false)}
+              onClick={() => executeSubmit(isTimeExpired)}
               className="min-h-[36px] px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black shadow-sm cursor-pointer disabled:opacity-50"
             >
               {submitting ? 'Đang thử lại...' : '🔄 Thử Nộp Bài Lại'}
@@ -2286,6 +2339,7 @@ export default function EventExamRoom() {
                       .filter(Boolean);
 
                     const toggleGroupLetter = (letter: string) => {
+                      if (isTimeExpired || submitting) return;
                       const existingIdx = slotKeys.findIndex((sk, i) => {
                         const sv = answers[sk] !== undefined ? answers[sk] : (answers[String(groupQuestions[i].questionNumber)] || '');
                         return sv.trim().toUpperCase() === letter;
@@ -2379,7 +2433,9 @@ export default function EventExamRoom() {
                                       e.preventDefault();
                                     }
                                   }}
-                                  className={`relative flex items-start gap-2.5 p-2.5 min-h-[44px] rounded-xl border transition-all cursor-pointer ${
+                                  className={`relative flex items-start gap-2.5 p-2.5 min-h-[44px] rounded-xl border transition-all ${
+                                    isTimeExpired || submitting ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                                  } ${
                                     isSelected
                                       ? 'bg-purple-50 border-purple-500 shadow-2xs ring-1 ring-purple-400'
                                       : 'bg-white border-slate-200 hover:bg-slate-50 hover:border-slate-300'
@@ -2389,6 +2445,7 @@ export default function EventExamRoom() {
                                     type="checkbox"
                                     className="sr-only"
                                     checked={isSelected}
+                                    disabled={isTimeExpired || submitting}
                                     onChange={() => toggleGroupLetter(optKey)}
                                   />
                                   <div
@@ -2418,8 +2475,9 @@ export default function EventExamRoom() {
                                   <button
                                     key={optKey}
                                     type="button"
+                                    disabled={isTimeExpired || submitting}
                                     onClick={() => toggleGroupLetter(optKey)}
-                                    className={`min-w-[40px] min-h-[40px] px-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                                    className={`min-w-[40px] min-h-[40px] px-2.5 rounded-xl text-xs font-black transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
                                       isSelected
                                         ? 'bg-purple-600 text-white shadow-sm ring-2 ring-purple-200'
                                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
@@ -2447,6 +2505,8 @@ export default function EventExamRoom() {
                                   type="text"
                                   value={gVal}
                                   placeholder="..."
+                                  disabled={isTimeExpired || submitting}
+                                  readOnly={isTimeExpired || submitting}
                                   autoComplete="off"
                                   autoCorrect="off"
                                   autoCapitalize="off"
@@ -2454,7 +2514,7 @@ export default function EventExamRoom() {
                                   enterKeyHint="next"
                                   onFocus={() => setActiveQuestionNum(gq.questionNumber)}
                                   onChange={(e) => handleAnswerChange(gKey, e.target.value)}
-                                  className="w-full px-2 py-1 text-base lg:text-xs font-black text-slate-900 bg-white border border-slate-200 rounded-lg outline-none focus:border-purple-600 text-center"
+                                  className="w-full px-2 py-1 text-base lg:text-xs font-black text-slate-900 bg-white border border-slate-200 rounded-lg outline-none focus:border-purple-600 text-center disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
                                 />
                               </div>
                             );
@@ -2575,7 +2635,9 @@ export default function EventExamRoom() {
                                       e.preventDefault();
                                     }
                                   }}
-                                  className={`relative flex items-start gap-2.5 p-2.5 min-h-[44px] rounded-xl border transition-all cursor-pointer ${
+                                  className={`relative flex items-start gap-2.5 p-2.5 min-h-[44px] rounded-xl border transition-all ${
+                                    isTimeExpired || submitting ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                                  } ${
                                     isSelected
                                       ? 'bg-blue-50 border-blue-500 shadow-2xs ring-1 ring-blue-400'
                                       : 'bg-white border-slate-200 hover:bg-slate-50 hover:border-slate-300'
@@ -2586,6 +2648,7 @@ export default function EventExamRoom() {
                                     name={`mc_${answerKey}`}
                                     className="sr-only"
                                     checked={isSelected}
+                                    disabled={isTimeExpired || submitting}
                                     onChange={() => handleAnswerChange(answerKey, optKey)}
                                   />
                                   <div
@@ -2622,7 +2685,9 @@ export default function EventExamRoom() {
                                 <button
                                   key={optKey}
                                   type="button"
+                                  disabled={isTimeExpired || submitting}
                                   onClick={() => {
+                                    if (isTimeExpired || submitting) return;
                                     const nextSet = new Set(currentTokens);
                                     if (isSelected) nextSet.delete(optKey);
                                     else nextSet.add(optKey);
@@ -2630,7 +2695,7 @@ export default function EventExamRoom() {
                                     const ordered = lettersOrder.filter((l) => nextSet.has(l));
                                     handleAnswerChange(answerKey, ordered.join(', '));
                                   }}
-                                  className={`min-w-[40px] min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                                  className={`min-w-[40px] min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-black transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
                                     isSelected
                                       ? 'bg-purple-600 text-white shadow-xs'
                                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
@@ -2645,6 +2710,8 @@ export default function EventExamRoom() {
                             type="text"
                             placeholder="Hoặc nhập nhiều đáp án (VD: A, B, C)..."
                             value={val}
+                            disabled={isTimeExpired || submitting}
+                            readOnly={isTimeExpired || submitting}
                             autoComplete="off"
                             autoCorrect="off"
                             autoCapitalize="off"
@@ -2652,7 +2719,7 @@ export default function EventExamRoom() {
                             enterKeyHint="next"
                             onChange={(e) => handleAnswerChange(answerKey, e.target.value)}
                             onFocus={() => setActiveQuestionNum(q.questionNumber)}
-                            className="w-full px-3 py-2 text-base lg:text-xs font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-purple-600 transition-all"
+                            className="w-full px-3 py-2 text-base lg:text-xs font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-purple-600 transition-all disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
                           />
                         </div>
                       ) : parsedQ.type === 'TFNG' || parsedQ.type === 'YNNG' ? (
@@ -2666,8 +2733,9 @@ export default function EventExamRoom() {
                               <button
                                 type="button"
                                 key={choice}
+                                disabled={isTimeExpired || submitting}
                                 onClick={() => handleAnswerChange(answerKey, choice)}
-                                className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                                className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
                                   isSelected
                                     ? 'bg-blue-600 text-white shadow-xs'
                                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
@@ -2683,6 +2751,8 @@ export default function EventExamRoom() {
                           type="text"
                           placeholder="Nhập câu trả lời của bạn..."
                           value={val}
+                          disabled={isTimeExpired || submitting}
+                          readOnly={isTimeExpired || submitting}
                           autoComplete="off"
                           autoCorrect="off"
                           autoCapitalize="off"
@@ -2690,7 +2760,7 @@ export default function EventExamRoom() {
                           enterKeyHint="next"
                           onChange={(e) => handleAnswerChange(answerKey, e.target.value)}
                           onFocus={() => setActiveQuestionNum(q.questionNumber)}
-                          className="w-full px-3 py-2 text-base lg:text-xs font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-blue-600 transition-all"
+                          className="w-full px-3 py-2 text-base lg:text-xs font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-blue-600 transition-all disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
                         />
                       )}
                     </div>

@@ -47,11 +47,11 @@ const LeaderboardScreen = () => {
   }, []);
 
   useEffect(() => {
-    if (activeTab === 'events' && events.length === 0) {
+    if (activeTab === 'events') {
       const fetchEvents = async () => {
         try {
           setLoadingEvents(true);
-          const data = await bookingService.getOpenEvents();
+          const data = await bookingService.getPublishedEventsForLeaderboard();
           setEvents(data);
         } catch (e) {
           console.error("Lỗi tải danh sách kỳ thi thử:", e);
@@ -59,9 +59,21 @@ const LeaderboardScreen = () => {
           setLoadingEvents(false);
         }
       };
-      fetchEvents();
+      void fetchEvents();
     }
   }, [activeTab]);
+
+  const formatEventDate = (dateStr?: string) => {
+    if (!dateStr) return '';
+    const clean = dateStr.substring(0, 10);
+    const parts = clean.split('-');
+    if (parts.length !== 3) return dateStr;
+    const y = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10);
+    const d = parseInt(parts[2], 10);
+    if (isNaN(y) || isNaN(m) || isNaN(d)) return dateStr;
+    return new Date(y, m - 1, d).toLocaleDateString('vi-VN');
+  };
 
   const renderMedal = (rank: number) => {
     switch (rank) {
@@ -126,7 +138,7 @@ const LeaderboardScreen = () => {
             onClick={() => setActiveTab('events')}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'events'
-                ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-xs'
+                ? 'bg-amber-500 bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-xs'
                 : 'text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -207,7 +219,7 @@ const LeaderboardScreen = () => {
         ) : (
           /* TAB 2: BẢNG XẾP HẠNG CÁC KỲ THI THỬ */
           <div className="max-w-4xl w-full mx-auto space-y-4">
-            <div className="p-4 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-3xl shadow-sm flex items-center justify-between">
+            <div className="p-4 bg-amber-500 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-3xl shadow-sm flex items-center justify-between">
               <div>
                 <span className="text-[10px] font-black uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full">
                   Kỳ Thi Thử IELTS
@@ -239,7 +251,14 @@ const LeaderboardScreen = () => {
                     <div className="space-y-2">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-50 text-indigo-700 border border-indigo-100">
-                          📅 {new Date(ev.eventDate).toLocaleDateString('vi-VN')}
+                          📅 {formatEventDate(ev.eventDate)}
+                        </span>
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border ${
+                          ev.status === 'OPEN'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-slate-100 text-slate-600 border-slate-200'
+                        }`}>
+                          {ev.status === 'OPEN' ? '🟢 Đang mở' : '🏁 Đã kết thúc'}
                         </span>
                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-50 text-blue-700 border border-blue-200">
                           {ev.examFormat === 'ONLINE' ? '🌐 Thi Online' : '🏫 Thi Trực Tiếp'}
@@ -273,7 +292,7 @@ const LeaderboardScreen = () => {
                           setSelectedEvent(ev);
                           setShowEventModal(true);
                         }}
-                        className="px-4 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white rounded-xl text-xs font-black transition-all shadow-sm shadow-amber-500/20 cursor-pointer flex items-center gap-1.5"
+                        className="px-4 py-2 bg-amber-500 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white rounded-xl text-xs font-black transition-all shadow-sm shadow-amber-500/20 cursor-pointer flex items-center gap-1.5"
                       >
                         <span>🏆 Xem Bảng Xếp Hạng</span>
                       </button>

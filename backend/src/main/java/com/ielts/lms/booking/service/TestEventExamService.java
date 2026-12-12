@@ -34,6 +34,9 @@ import java.util.stream.Collectors;
 public class TestEventExamService {
 
     public static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    public static final long DRAFT_GRACE_SECONDS = 30L;
+    public static final long SUBMIT_GRACE_MINUTES = 2L;
+    public static final long AUTO_FINALIZE_RESCUE_MINUTES = 5L;
 
     private final TestEventRepository eventRepository;
     private final TestEventShiftRepository shiftRepository;
@@ -377,8 +380,9 @@ public class TestEventExamService {
      */
     @Transactional
     public Map<String, Object> saveExamDraft(Long shiftId, SubmitEventExamDto dto, User user) {
-        shiftRepository.findById(shiftId)
+        TestEventShift shift = shiftRepository.findById(shiftId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy ca thi ID " + shiftId));
+        TestEvent event = shift.getTestEvent();
 
         TestEventRegistration registration = registrationRepository.findByShiftIdAndUserId(shiftId, user.getId())
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin đăng ký ca thi của bạn!"));
@@ -397,7 +401,18 @@ public class TestEventExamService {
             throw new RuntimeException("Bạn chưa bắt đầu làm bài thi!");
         }
 
+        int duration = event != null && event.getDurationMinutes() != null ? event.getDurationMinutes() : 60;
+        LocalDateTime deadline = registration.getExamStartedAt().toLocalDateTime().plusMinutes(duration);
         Map<String, String> existing = parseSavedAnswers(registration.getStudentAnswers());
+
+        if (LocalDateTime.now(VN_ZONE).isAfter(deadline.plusSeconds(DRAFT_GRACE_SECONDS))) {
+            return Map.of(
+                    "saved", false,
+                    "status", "TIME_EXPIRED",
+                    "savedCount", countNonBlankAnswers(existing)
+            );
+        }
+
         Map<String, String> incoming = dto != null && dto.getAnswers() != null ? dto.getAnswers() : Collections.emptyMap();
 
         Map<String, String> merged;
@@ -432,7 +447,7 @@ public class TestEventExamService {
             return false;
         }
         int duration = event.getDurationMinutes() != null ? event.getDurationMinutes() : 60;
-        LocalDateTime graceDeadline = reg.getExamStartedAt().toLocalDateTime().plusMinutes(duration + 15);
+        LocalDateTime graceDeadline = reg.getExamStartedAt().toLocalDateTime().plusMinutes(duration + AUTO_FINALIZE_RESCUE_MINUTES);
         return !now.isAfter(graceDeadline);
     }
 
@@ -484,10 +499,11 @@ public class TestEventExamService {
 
         LocalDateTime startedAt = registration.getExamStartedAt().toLocalDateTime();
         LocalDateTime deadline = startedAt.plusMinutes(duration);
-        LocalDateTime graceDeadline = startedAt.plusMinutes(duration + 15);
+        LocalDateTime submitDeadline = startedAt.plusMinutes(duration + SUBMIT_GRACE_MINUTES);
 
-        if (serverTime.isAfter(graceDeadline)) {
-            log.warn("Nộp bài quá hạn ân hạn (+15p) cho đăng ký ID {}: chỉ chấm các đáp án đã lưu trước đó", registration.getId());
+        if (serverTime.isAfter(submitDeadline)) {
+            log.warn("Nộp bài quá hạn ân hạn (+{}p) cho đăng ký ID {}: chỉ chấm các đáp án đã lưu trước đó",
+                    SUBMIT_GRACE_MINUTES, registration.getId());
             registration.setAutoFinalized(false);
             return gradeAndFinalizeRegistration(registration, event, shiftId, existingSaved, deadline);
         }
@@ -522,6 +538,39 @@ public class TestEventExamService {
 
         registration.setAutoFinalized(true);
         gradeAndFinalizeRegistration(registration, event, shift.getId(), studentAnswers, deadline);
+    }
+
+    /**
+     * Quét định kỳ các phiên thi đang làm dở nhưng đã quá thời hạn nộp bài để tự động thu bài
+     */
+    public int autoFinalizeAllExpiredExams() {
+        List<TestEventRegistration> active = registrationRepository.findActiveUnsubmittedRegistrations();
+        if (active == null || active.isEmpty()) {
+            return 0;
+        }
+        LocalDateTime now = LocalDateTime.now(VN_ZONE);
+        int count = 0;
+        for (TestEventRegistration reg : active) {
+            try {
+                if (reg.getExamStartedAt() == null) {
+                    continue;
+                }
+                TestEventShift shift = reg.getShift();
+                TestEvent event = shift != null ? shift.getTestEvent() : null;
+                if (shift == null || event == null) {
+                    continue;
+                }
+                int duration = event.getDurationMinutes() != null ? event.getDurationMinutes() : 60;
+                LocalDateTime deadline = reg.getExamStartedAt().toLocalDateTime().plusMinutes(duration);
+                if (now.isAfter(deadline.plusMinutes(SUBMIT_GRACE_MINUTES))) {
+                    autoFinalizeExpiredExam(reg, event, shift);
+                    count++;
+                }
+            } catch (Exception e) {
+                log.error("Lỗi khi tự động thu bài đăng ký ID {}", reg != null ? reg.getId() : null, e);
+            }
+        }
+        return count;
     }
 
     /**
@@ -639,12 +688,11 @@ public class TestEventExamService {
     @Transactional
     public void resetExamRegistration(Long registrationId, User currentUser) {
         boolean isAdmin = currentUser != null && ("ROLE_ADMIN".equalsIgnoreCase(currentUser.getRole()) || "ADMIN".equalsIgnoreCase(currentUser.getRole()));
+        if (!isAdmin) {
+            throw new RuntimeException("Chỉ Quản Trị Viên mới có quyền đặt lại lượt thi!");
+        }
         TestEventRegistration reg = registrationRepository.findById(registrationId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin đăng ký ID " + registrationId));
-
-        if (!isAdmin && (reg.getUser() == null || !Objects.equals(reg.getUser().getId(), currentUser.getId()))) {
-            throw new RuntimeException("Bạn không có quyền đặt lại lượt thi này!");
-        }
 
         reg.setExamStartedAt(null);
         reg.setExamSubmittedAt(null);
@@ -664,10 +712,14 @@ public class TestEventExamService {
     }
 
     /**
-     * Người dùng tự reset lượt thi của mình trong ca thi (hỗ trợ Admin thi thử nhiều lần)
+     * Admin tự reset lượt thi của mình trong ca thi để kiểm thử
      */
     @Transactional
     public void resetMyExamInShift(Long shiftId, User currentUser) {
+        boolean isAdmin = currentUser != null && ("ROLE_ADMIN".equalsIgnoreCase(currentUser.getRole()) || "ADMIN".equalsIgnoreCase(currentUser.getRole()));
+        if (!isAdmin) {
+            throw new RuntimeException("Chỉ Quản Trị Viên mới có quyền đặt lại lượt thi!");
+        }
         TestEventRegistration reg = registrationRepository.findByShiftIdAndUserId(shiftId, currentUser.getId())
                 .orElseThrow(() -> new RuntimeException("Bạn chưa đăng ký ca thi này!"));
         resetExamRegistration(reg.getId(), currentUser);
@@ -803,44 +855,80 @@ public class TestEventExamService {
         TestEvent event = eventRepository.findById(eventId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy sự kiện ID " + eventId));
 
+        if (!isAdmin && !Boolean.TRUE.equals(event.getIsPublished())) {
+            throw new RuntimeException("Kỳ thi này hiện chưa được công khai!");
+        }
+
         boolean isPublic = event.getIsLeaderboardPublic() != null ? event.getIsLeaderboardPublic() : true;
         String skill = skillFilter != null && !skillFilter.trim().isEmpty() ? skillFilter.toUpperCase().trim() : "OVERALL";
+
+        List<EventLeaderboardDto.ShiftSummaryDto> shiftSummaries = event.getShifts() == null
+                ? Collections.emptyList()
+                : event.getShifts().stream()
+                        .filter(Objects::nonNull)
+                        .map(s -> EventLeaderboardDto.ShiftSummaryDto.builder()
+                                .id(s.getId())
+                                .shiftName(s.getShiftName())
+                                .build())
+                        .collect(Collectors.toList());
+
+        List<TestEventQuestion> eventQuestions = questionRepository.findByTestEventIdOrderBySkillAscQuestionNumberAsc(eventId);
+        if (eventQuestions == null) {
+            eventQuestions = Collections.emptyList();
+        }
+        List<TestEventQuestion> relevantQuestions = ("READING".equals(skill) || "LISTENING".equals(skill))
+                ? eventQuestions.stream()
+                        .filter(q -> q.getSkill() != null && skill.equalsIgnoreCase(q.getSkill().trim()))
+                        .collect(Collectors.toList())
+                : eventQuestions;
+
+        int totalQuestionsForSkill;
+        if (!relevantQuestions.isEmpty()) {
+            totalQuestionsForSkill = relevantQuestions.size();
+        } else {
+            totalQuestionsForSkill = ("BOTH".equalsIgnoreCase(event.getSkillType()) && "OVERALL".equals(skill)) ? 80 : 40;
+        }
 
         Comparator<TestEventRegistration> rankingComparator = (r1, r2) -> {
             double s1 = getScoreBySkill(r1, skill);
             double s2 = getScoreBySkill(r2, skill);
-            if (Double.compare(s2, s1) != 0) {
-                return Double.compare(s2, s1);
+            int scoreCmp = Double.compare(s2, s1);
+            if (scoreCmp != 0) {
+                return scoreCmp;
             }
             int c1 = getCorrectCountBySkill(r1, skill);
             int c2 = getCorrectCountBySkill(r2, skill);
-            if (c2 != c1) {
-                return Integer.compare(c2, c1);
+            int correctCmp = Integer.compare(c2, c1);
+            if (correctCmp != 0) {
+                return correctCmp;
             }
             int d1 = getDurationMinutes(r1, event.getDurationMinutes());
             int d2 = getDurationMinutes(r2, event.getDurationMinutes());
-            if (d1 != d2) {
-                return Integer.compare(d1, d2);
+            int durCmp = Integer.compare(d1, d2);
+            if (durCmp != 0) {
+                return durCmp;
             }
             Timestamp t1 = r1.getExamSubmittedAt() != null ? r1.getExamSubmittedAt() : r1.getRegisteredAt();
             Timestamp t2 = r2.getExamSubmittedAt() != null ? r2.getExamSubmittedAt() : r2.getRegisteredAt();
-            if (t1 != null && t2 != null) {
-                return t1.compareTo(t2);
+            int timeCmp = Comparator.nullsLast((Timestamp a, Timestamp b) -> a.compareTo(b)).compare(t1, t2);
+            if (timeCmp != 0) {
+                return timeCmp;
             }
-            return 0;
+            return Comparator.nullsLast(Long::compareTo).compare(r1.getId(), r2.getId());
         };
 
         if (!isPublic && !isAdmin) {
             EventLeaderboardItemDto myRankItem = null;
             if (currentUser != null) {
                 List<TestEventRegistration> myRegs = registrationRepository.findByShiftTestEventId(eventId).stream()
+                        .filter(this::isNonAdminParticipant)
                         .filter(reg -> reg.getUser() != null && Objects.equals(reg.getUser().getId(), currentUser.getId()))
                         .filter(reg -> !"CANCELLED".equalsIgnoreCase(reg.getStatus()))
-                        .filter(reg -> reg.getExamSubmittedAt() != null || "SUBMITTED".equals(reg.getStatus()) || "ATTENDED".equals(reg.getStatus()))
+                        .filter(reg -> reg.getExamSubmittedAt() != null || "SUBMITTED".equalsIgnoreCase(reg.getStatus()) || "ATTENDED".equalsIgnoreCase(reg.getStatus()))
                         .sorted(rankingComparator)
                         .collect(Collectors.toList());
                 if (!myRegs.isEmpty()) {
-                    myRankItem = mapToLeaderboardItem(myRegs.get(0), 0, currentUser, isAdmin);
+                    myRankItem = mapToLeaderboardItem(myRegs.get(0), 0, currentUser, isAdmin, event, skill, totalQuestionsForSkill);
                 }
             }
 
@@ -853,14 +941,16 @@ public class TestEventExamService {
                     .averageScore(0.0)
                     .highestScore(0.0)
                     .myRank(myRankItem)
+                    .shifts(shiftSummaries)
                     .build();
         }
 
         List<TestEventRegistration> allRegistrations = registrationRepository.findByShiftTestEventId(eventId);
 
         List<TestEventRegistration> submittedList = allRegistrations.stream()
+                .filter(this::isNonAdminParticipant)
                 .filter(reg -> !"CANCELLED".equalsIgnoreCase(reg.getStatus()))
-                .filter(reg -> reg.getExamSubmittedAt() != null || "SUBMITTED".equals(reg.getStatus()) || "ATTENDED".equals(reg.getStatus()))
+                .filter(reg -> reg.getExamSubmittedAt() != null || "SUBMITTED".equalsIgnoreCase(reg.getStatus()) || "ATTENDED".equalsIgnoreCase(reg.getStatus()))
                 .filter(reg -> shiftId == null || (reg.getShift() != null && Objects.equals(reg.getShift().getId(), shiftId)))
                 .sorted(rankingComparator)
                 .collect(Collectors.toList());
@@ -878,51 +968,62 @@ public class TestEventExamService {
             submittedList = deduplicated;
         }
 
-        List<TestEventQuestion> eventQuestions = questionRepository.findByTestEventIdOrderBySkillAscQuestionNumberAsc(eventId);
-        Map<String, int[]> questionStats = new HashMap<>();
-        for (TestEventQuestion q : eventQuestions) {
-            questionStats.put(q.getSkill().toUpperCase() + "_" + q.getQuestionNumber(), new int[]{0, 0});
-        }
-
-        for (TestEventRegistration reg : submittedList) {
-            if (reg.getStudentAnswers() != null && !reg.getStudentAnswers().trim().isEmpty()) {
-                try {
-                    Map<String, String> ansMap = objectMapper.readValue(reg.getStudentAnswers(), new TypeReference<Map<String, String>>() {});
-                    Map<String, Boolean> evalMap = IeltsAnswerGrader.evaluateAllQuestions(eventQuestions, ansMap, objectMapper);
-                    for (TestEventQuestion q : eventQuestions) {
-                        String key = q.getSkill().toUpperCase() + "_" + q.getQuestionNumber();
-                        int[] st = questionStats.get(key);
-                        if (st != null) {
-                            st[1]++;
-                            if (!Boolean.TRUE.equals(evalMap.get(key))) {
-                                st[0]++;
-                            }
-                        }
-                    }
-                } catch (Exception e) {
-                    // Ignore parsing errors for stats
+        List<QuestionStatDto> topHardest = new ArrayList<>();
+        if (isAdmin) {
+            Map<String, int[]> questionStats = new HashMap<>();
+            for (TestEventQuestion q : relevantQuestions) {
+                if (q.getSkill() != null) {
+                    questionStats.put(q.getSkill().toUpperCase().trim() + "_" + q.getQuestionNumber(), new int[]{0, 0});
                 }
             }
-        }
 
-        List<QuestionStatDto> topHardest = new ArrayList<>();
-        for (TestEventQuestion q : eventQuestions) {
-            String key = q.getSkill().toUpperCase() + "_" + q.getQuestionNumber();
-            int[] st = questionStats.get(key);
-            if (st != null && st[1] > 0) {
-                double rate = (st[0] * 100.0) / st[1];
-                topHardest.add(QuestionStatDto.builder()
-                        .questionNumber(q.getQuestionNumber())
-                        .skill(q.getSkill())
-                        .wrongCount(st[0])
-                        .totalAttempts(st[1])
-                        .wrongRate(Math.round(rate * 10.0) / 10.0)
-                        .build());
+            for (TestEventRegistration reg : submittedList) {
+                boolean hasAnswers = reg.getStudentAnswers() != null && !reg.getStudentAnswers().trim().isEmpty();
+                if (hasAnswers || reg.getExamStartedAt() != null) {
+                    try {
+                        Map<String, String> ansMap = hasAnswers
+                                ? objectMapper.readValue(reg.getStudentAnswers(), new TypeReference<Map<String, String>>() {})
+                                : Collections.emptyMap();
+                        if (ansMap == null) {
+                            ansMap = Collections.emptyMap();
+                        }
+                        Map<String, Boolean> evalMap = IeltsAnswerGrader.evaluateAllQuestions(relevantQuestions, ansMap, objectMapper);
+                        for (TestEventQuestion q : relevantQuestions) {
+                            if (q.getSkill() == null) continue;
+                            String key = q.getSkill().toUpperCase().trim() + "_" + q.getQuestionNumber();
+                            int[] st = questionStats.get(key);
+                            if (st != null) {
+                                st[1]++;
+                                if (!Boolean.TRUE.equals(evalMap.get(key))) {
+                                    st[0]++;
+                                }
+                            }
+                        }
+                    } catch (Exception e) {
+                        // Ignore parsing errors for stats
+                    }
+                }
             }
-        }
-        topHardest.sort((a, b) -> Double.compare(b.getWrongRate(), a.getWrongRate()));
-        if (topHardest.size() > 5) {
-            topHardest = topHardest.subList(0, 5);
+
+            for (TestEventQuestion q : relevantQuestions) {
+                if (q.getSkill() == null) continue;
+                String key = q.getSkill().toUpperCase().trim() + "_" + q.getQuestionNumber();
+                int[] st = questionStats.get(key);
+                if (st != null && st[1] > 0) {
+                    double rate = (st[0] * 100.0) / st[1];
+                    topHardest.add(QuestionStatDto.builder()
+                            .questionNumber(q.getQuestionNumber())
+                            .skill(q.getSkill())
+                            .wrongCount(st[0])
+                            .totalAttempts(st[1])
+                            .wrongRate(Math.round(rate * 10.0) / 10.0)
+                            .build());
+                }
+            }
+            topHardest.sort((a, b) -> Double.compare(b.getWrongRate(), a.getWrongRate()));
+            if (topHardest.size() > 5) {
+                topHardest = topHardest.subList(0, 5);
+            }
         }
 
         List<EventLeaderboardItemDto> rankedItems = new ArrayList<>();
@@ -930,14 +1031,33 @@ public class TestEventExamService {
         double totalScoreSum = 0;
         double maxScore = 0;
 
-        int currentRank = 1;
+        double prevScore = 0.0;
+        int prevCorrect = -1;
+        int prevDuration = -1;
+        int prevRank = 1;
+
         for (int i = 0; i < submittedList.size(); i++) {
             TestEventRegistration reg = submittedList.get(i);
             double score = getScoreBySkill(reg, skill);
+            int correctCount = getCorrectCountBySkill(reg, skill);
+            int duration = getDurationMinutes(reg, event.getDurationMinutes());
             totalScoreSum += score;
             if (score > maxScore) maxScore = score;
 
-            EventLeaderboardItemDto item = mapToLeaderboardItem(reg, currentRank++, currentUser, isAdmin);
+            int assignedRank;
+            if (i == 0) {
+                assignedRank = 1;
+            } else if (Double.compare(score, prevScore) == 0 && correctCount == prevCorrect && duration == prevDuration) {
+                assignedRank = prevRank;
+            } else {
+                assignedRank = i + 1;
+            }
+            prevScore = score;
+            prevCorrect = correctCount;
+            prevDuration = duration;
+            prevRank = assignedRank;
+
+            EventLeaderboardItemDto item = mapToLeaderboardItem(reg, assignedRank, currentUser, isAdmin, event, skill, totalQuestionsForSkill);
             rankedItems.add(item);
 
             if (currentUser != null && reg.getUser() != null && Objects.equals(reg.getUser().getId(), currentUser.getId())) {
@@ -960,7 +1080,16 @@ public class TestEventExamService {
                 .myRank(myRankItem)
                 .topThree(topThree)
                 .rankings(rankedItems)
+                .shifts(shiftSummaries)
                 .build();
+    }
+
+    private boolean isNonAdminParticipant(TestEventRegistration reg) {
+        if (reg == null || reg.getUser() == null) {
+            return true;
+        }
+        String role = reg.getUser().getRole();
+        return !"ROLE_ADMIN".equalsIgnoreCase(role) && !"ADMIN".equalsIgnoreCase(role);
     }
 
     private double getScoreBySkill(TestEventRegistration reg, String skill) {
@@ -995,9 +1124,14 @@ public class TestEventExamService {
         return fallbackDuration != null ? fallbackDuration : 60;
     }
 
-    private EventLeaderboardItemDto mapToLeaderboardItem(TestEventRegistration reg, int rank, User currentUser, boolean isAdmin) {
-        int rCount = reg.getReadingCorrectCount() != null ? reg.getReadingCorrectCount() : 0;
-        int lCount = reg.getListeningCorrectCount() != null ? reg.getListeningCorrectCount() : 0;
+    private EventLeaderboardItemDto mapToLeaderboardItem(
+            TestEventRegistration reg,
+            int rank,
+            User currentUser,
+            boolean isAdmin,
+            TestEvent event,
+            String skill,
+            int totalQuestionsForSkill) {
         boolean isCurrent = currentUser != null && reg.getUser() != null && Objects.equals(reg.getUser().getId(), currentUser.getId());
 
         String name = reg.getFullName();
@@ -1019,9 +1153,9 @@ public class TestEventExamService {
                 .scoreWriting(reg.getScoreWriting())
                 .scoreSpeaking(reg.getScoreSpeaking())
                 .overallScore(reg.getOverallScore())
-                .correctCount(rCount + lCount)
-                .totalQuestions(40)
-                .durationMinutes(getDurationMinutes(reg, 60))
+                .correctCount(getCorrectCountBySkill(reg, skill))
+                .totalQuestions(totalQuestionsForSkill)
+                .durationMinutes(getDurationMinutes(reg, event.getDurationMinutes()))
                 .submittedAt(reg.getExamSubmittedAt())
                 .phone(isAdmin ? reg.getPhone() : null)
                 .email(isAdmin ? reg.getEmail() : null)
@@ -1054,6 +1188,14 @@ public class TestEventExamService {
 
         int count = 0;
         for (TestEventRegistration reg : allRegistrations) {
+            if ("CANCELLED".equalsIgnoreCase(reg.getStatus())) {
+                continue;
+            }
+            if (reg.getExamSubmittedAt() == null
+                    && !"SUBMITTED".equalsIgnoreCase(reg.getStatus())
+                    && !"ATTENDED".equalsIgnoreCase(reg.getStatus())) {
+                continue;
+            }
             if (reg.getStudentAnswers() != null && !reg.getStudentAnswers().trim().isEmpty()) {
                 try {
                     Map<String, String> answers = objectMapper.readValue(reg.getStudentAnswers(), new TypeReference<Map<String, String>>() {});
@@ -1081,11 +1223,11 @@ public class TestEventExamService {
 
         for (EventLeaderboardItemDto item : leaderboard.getRankings()) {
             sb.append(item.getRank()).append(",");
-            sb.append("\"").append(item.getFullName() != null ? item.getFullName().replace("\"", "\"\"") : "").append("\",");
-            sb.append("\"").append(item.getUsername() != null ? item.getUsername() : "").append("\",");
-            sb.append("\"").append(item.getPhone() != null ? item.getPhone() : "").append("\",");
-            sb.append("\"").append(item.getEmail() != null ? item.getEmail() : "").append("\",");
-            sb.append("\"").append(item.getShiftName() != null ? item.getShiftName().replace("\"", "\"\"") : "").append("\",");
+            sb.append("\"").append(sanitizeCsvCell(item.getFullName())).append("\",");
+            sb.append("\"").append(sanitizeCsvCell(item.getUsername())).append("\",");
+            sb.append("\"").append(sanitizeCsvCell(item.getPhone())).append("\",");
+            sb.append("\"").append(sanitizeCsvCell(item.getEmail())).append("\",");
+            sb.append("\"").append(sanitizeCsvCell(item.getShiftName())).append("\",");
             sb.append(item.getCorrectCount() != null ? item.getCorrectCount() : 0).append(",");
             sb.append(item.getDurationMinutes() != null ? item.getDurationMinutes() : 0).append(",");
             sb.append(item.getScoreListening() != null ? item.getScoreListening() : "").append(",");
@@ -1097,5 +1239,19 @@ public class TestEventExamService {
         }
 
         return sb.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    private String sanitizeCsvCell(String value) {
+        if (value == null) {
+            return "";
+        }
+        String sanitized = value;
+        if (!sanitized.isEmpty()) {
+            char first = sanitized.charAt(0);
+            if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
+                sanitized = "'" + sanitized;
+            }
+        }
+        return sanitized.replace("\"", "\"\"");
     }
 }

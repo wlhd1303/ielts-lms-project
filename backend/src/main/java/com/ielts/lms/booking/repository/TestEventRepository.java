@@ -13,5 +13,7 @@ public interface TestEventRepository extends JpaRepository<TestEvent, Long> {
 
     List<TestEvent> findByStatusAndIsPublishedTrueOrderByEventDateAsc(String status);
 
+    List<TestEvent> findByIsPublishedTrueOrderByEventDateDesc();
+
     List<TestEvent> findAllByOrderByEventDateDesc();
 }

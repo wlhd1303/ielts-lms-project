@@ -19,6 +19,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -68,6 +69,7 @@ class TestEventServiceTest {
         testEvent.setEventDate(LocalDate.now().plusDays(5));
         testEvent.setLocation("Phòng Lab 2");
         testEvent.setStatus("OPEN");
+        testEvent.setIsPublished(true);
         testEvent.setRegistrationDeadline(LocalDateTime.now().plusDays(3));
 
         testShift = new TestEventShift();
@@ -116,7 +118,7 @@ class TestEventServiceTest {
         dto.setFullName("Tran Van B");
         dto.setPhone("0988776655");
 
-        when(shiftRepository.findById(10L)).thenReturn(Optional.of(testShift));
+        when(shiftRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(testShift));
         when(registrationRepository.existsByShiftIdAndUserIdAndStatusNot(10L, 101L, "CANCELLED")).thenReturn(false);
         when(registrationRepository.save(any(TestEventRegistration.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -136,7 +138,7 @@ class TestEventServiceTest {
         RegisterEventShiftDto dto = new RegisterEventShiftDto();
         dto.setShiftId(10L);
 
-        when(shiftRepository.findById(10L)).thenReturn(Optional.of(testShift));
+        when(shiftRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(testShift));
 
         assertThatThrownBy(() -> eventService.registerShift(dto, testStudent))
                 .isInstanceOf(RuntimeException.class)
@@ -150,7 +152,7 @@ class TestEventServiceTest {
         RegisterEventShiftDto dto = new RegisterEventShiftDto();
         dto.setShiftId(10L);
 
-        when(shiftRepository.findById(10L)).thenReturn(Optional.of(testShift));
+        when(shiftRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(testShift));
 
         assertThatThrownBy(() -> eventService.registerShift(dto, testStudent))
                 .isInstanceOf(RuntimeException.class)
@@ -163,7 +165,7 @@ class TestEventServiceTest {
         RegisterEventShiftDto dto = new RegisterEventShiftDto();
         dto.setShiftId(10L);
 
-        when(shiftRepository.findById(10L)).thenReturn(Optional.of(testShift));
+        when(shiftRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(testShift));
         when(registrationRepository.existsByShiftIdAndUserIdAndStatusNot(10L, 101L, "CANCELLED")).thenReturn(true);
 
         assertThatThrownBy(() -> eventService.registerShift(dto, testStudent))
@@ -178,7 +180,7 @@ class TestEventServiceTest {
         RegisterEventShiftDto dto = new RegisterEventShiftDto();
         dto.setShiftId(10L);
 
-        when(shiftRepository.findById(10L)).thenReturn(Optional.of(testShift));
+        when(shiftRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(testShift));
         when(registrationRepository.existsByShiftIdAndUserIdAndStatusNot(10L, 101L, "CANCELLED")).thenReturn(false);
 
         assertThatThrownBy(() -> eventService.registerShift(dto, testStudent))
@@ -196,6 +198,7 @@ class TestEventServiceTest {
         reg.setStatus("REGISTERED");
 
         when(registrationRepository.findById(500L)).thenReturn(Optional.of(reg));
+        when(shiftRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(testShift));
 
         eventService.cancelRegistration(500L, testStudent);
 
@@ -270,5 +273,74 @@ class TestEventServiceTest {
         assertThat(updated.getShifts().get(0).getEndTime()).isEqualTo("11:30");
         assertThat(updated.getShifts().get(0).getMaxCapacity()).isEqualTo(30);
         verify(eventRepository).save(updated);
+    }
+
+    @Test
+    @DisplayName("TC19: Học viên không thể tự hủy đăng ký khi đã bắt đầu (IN_PROGRESS) hoặc đã nộp bài (ATTENDED)")
+    void testCancelRegistration_NonAdminCannotCancelStartedOrAttended() {
+        TestEventRegistration inProgressReg = new TestEventRegistration();
+        inProgressReg.setId(501L);
+        inProgressReg.setShift(testShift);
+        inProgressReg.setUser(testStudent);
+        inProgressReg.setStatus("IN_PROGRESS");
+        inProgressReg.setExamStartedAt(Timestamp.valueOf(LocalDateTime.now().minusMinutes(5)));
+
+        when(registrationRepository.findById(501L)).thenReturn(Optional.of(inProgressReg));
+
+        assertThatThrownBy(() -> eventService.cancelRegistration(501L, testStudent))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("Không thể hủy đăng ký sau khi đã bắt đầu hoặc hoàn thành bài thi");
+
+        TestEventRegistration attendedReg = new TestEventRegistration();
+        attendedReg.setId(502L);
+        attendedReg.setShift(testShift);
+        attendedReg.setUser(testStudent);
+        attendedReg.setStatus("ATTENDED");
+        attendedReg.setExamSubmittedAt(Timestamp.valueOf(LocalDateTime.now().minusMinutes(1)));
+
+        when(registrationRepository.findById(502L)).thenReturn(Optional.of(attendedReg));
+
+        assertThatThrownBy(() -> eventService.cancelRegistration(502L, testStudent))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("Không thể hủy đăng ký sau khi đã bắt đầu hoặc hoàn thành bài thi");
+    }
+
+    @Test
+    @DisplayName("TC20: updateEvent chỉ thay đổi eventDate vẫn reset các lượt thi IN_PROGRESS chưa nộp bài")
+    void testUpdateEvent_DateOnlyChangeResetsUnfinishedInProgressRegistrations() {
+        testEvent.setShifts(new java.util.ArrayList<>(List.of(testShift)));
+
+        TestEventRegistration unfinished = new TestEventRegistration();
+        unfinished.setId(601L);
+        unfinished.setShift(testShift);
+        unfinished.setUser(testStudent);
+        unfinished.setStatus("IN_PROGRESS");
+        unfinished.setExamStartedAt(Timestamp.valueOf(LocalDateTime.now().minusMinutes(10)));
+        unfinished.setStudentAnswers("{\"READING_1\":\"TRUE\"}");
+
+        when(eventRepository.findById(1L)).thenReturn(Optional.of(testEvent));
+        when(registrationRepository.findByShiftId(10L)).thenReturn(List.of(unfinished));
+        when(eventRepository.save(any(TestEvent.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        LocalDate newDate = testEvent.getEventDate().plusDays(2);
+        CreateTestEventDto updateDto = new CreateTestEventDto();
+        updateDto.setTitle(testEvent.getTitle());
+        updateDto.setEventDate(newDate); // Chỉ đổi ngày, giữ nguyên giờ ca thi
+        updateDto.setLocation(testEvent.getLocation());
+
+        CreateTestEventDto.ShiftDto shiftDto = new CreateTestEventDto.ShiftDto();
+        shiftDto.setId(10L);
+        shiftDto.setShiftName(testShift.getShiftName());
+        shiftDto.setStartTime(testShift.getStartTime());
+        shiftDto.setEndTime(testShift.getEndTime());
+        shiftDto.setMaxCapacity(testShift.getMaxCapacity());
+        updateDto.setShifts(List.of(shiftDto));
+
+        eventService.updateEvent(1L, updateDto);
+
+        assertThat(unfinished.getExamStartedAt()).isNull();
+        assertThat(unfinished.getStatus()).isEqualTo("REGISTERED");
+        assertThat(unfinished.getStudentAnswers()).isNull();
+        verify(registrationRepository).saveAll(List.of(unfinished));
     }
 }

@@ -468,12 +468,12 @@ class TestEventExamServiceTest {
     }
 
     @Test
-    @DisplayName("submitExam cứu bài nộp trễ 1 lần trong cửa sổ ân hạn 15 phút, ẩn reviewDetails trước rescue và không ghi đè đáp án cũ")
+    @DisplayName("submitExam cứu bài nộp trễ 1 lần trong cửa sổ ân hạn 5 phút, ẩn reviewDetails trước rescue và không ghi đè đáp án cũ")
     void testSubmitExam_RescuesAnswersAfterEmptyAutoFinalizeWithinGraceWindow() {
         LocalDateTime nowVn = LocalDateTime.now(TestEventExamService.VN_ZONE);
         testEvent.setAllowReview(true);
-        testRegistration.setExamStartedAt(Timestamp.valueOf(nowVn.minusMinutes(65)));
-        testRegistration.setExamSubmittedAt(Timestamp.valueOf(nowVn.minusMinutes(3)));
+        testRegistration.setExamStartedAt(Timestamp.valueOf(nowVn.minusMinutes(63)));
+        testRegistration.setExamSubmittedAt(Timestamp.valueOf(nowVn.minusMinutes(1)));
         testRegistration.setAutoFinalized(true);
         testRegistration.setStatus("ATTENDED");
         testRegistration.setStudentAnswers("{\"READING_1\":\"FALSE\"}");
@@ -546,10 +546,10 @@ class TestEventExamServiceTest {
     }
 
     @Test
-    @DisplayName("submitExam quá hạn ân hạn (> duration + 15p) khi chưa nộp chỉ chấm bản nháp đã lưu")
+    @DisplayName("submitExam quá hạn ân hạn (> duration + 2p) khi chưa nộp chỉ chấm bản nháp đã lưu")
     void testSubmitExam_LateBeyondGraceWindowGradesOnlySavedDraft() {
         LocalDateTime nowVn = LocalDateTime.now(TestEventExamService.VN_ZONE);
-        testRegistration.setExamStartedAt(Timestamp.valueOf(nowVn.minusMinutes(120))); // quá 60 + 15 phút
+        testRegistration.setExamStartedAt(Timestamp.valueOf(nowVn.minusMinutes(70))); // quá 60 + 2 phút
         testRegistration.setExamSubmittedAt(null);
         testRegistration.setStatus("IN_PROGRESS");
         testRegistration.setStudentAnswers("{\"READING_1\":\"TRUE\"}");
@@ -578,5 +578,130 @@ class TestEventExamServiceTest {
         assertThat(testRegistration.getAutoFinalized()).isFalse();
         assertThat(testRegistration.getStudentAnswers()).doesNotContain("READING_2");
         verify(registrationRepository).save(testRegistration);
+    }
+
+    @Test
+    @DisplayName("Học viên thường KHÔNG thể tự gọi resetExamRegistration hoặc resetMyExamInShift")
+    void testResetExam_NonAdminRejected() {
+        testStudent.setRole("ROLE_USER");
+
+        assertThatThrownBy(() -> examService.resetExamRegistration(200L, testStudent))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("Chỉ Quản Trị Viên mới có quyền đặt lại lượt thi");
+
+        assertThatThrownBy(() -> examService.resetMyExamInShift(10L, testStudent))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("Chỉ Quản Trị Viên mới có quyền đặt lại lượt thi");
+    }
+
+    @Test
+    @DisplayName("saveExamDraft sau deadline + 30s trả về TIME_EXPIRED và không sửa studentAnswers")
+    void testSaveExamDraft_AfterDeadlineGraceReturnsTimeExpiredWithoutSaving() {
+        LocalDateTime nowVn = LocalDateTime.now(TestEventExamService.VN_ZONE);
+        testRegistration.setExamStartedAt(Timestamp.valueOf(nowVn.minusMinutes(61)));
+        testRegistration.setStatus("IN_PROGRESS");
+        testRegistration.setStudentAnswers("{\"READING_1\":\"TRUE\"}");
+
+        when(shiftRepository.findById(10L)).thenReturn(Optional.of(testShift));
+        when(registrationRepository.findByShiftIdAndUserId(10L, 100L)).thenReturn(Optional.of(testRegistration));
+
+        SubmitEventExamDto lateDraft = new SubmitEventExamDto();
+        lateDraft.setAnswers(Map.of("READING_1", "TRUE", "READING_2", "FALSE"));
+
+        Map<String, Object> res = examService.saveExamDraft(10L, lateDraft, testStudent);
+
+        assertThat(res.get("saved")).isEqualTo(false);
+        assertThat(res.get("status")).isEqualTo("TIME_EXPIRED");
+        assertThat(res.get("savedCount")).isEqualTo(1);
+        assertThat(testRegistration.getStudentAnswers()).isEqualTo("{\"READING_1\":\"TRUE\"}");
+        verify(registrationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("autoFinalizeAllExpiredExams tự động thu bài hết hạn và bỏ qua phiên còn hạn")
+    void testAutoFinalizeAllExpiredExams() {
+        LocalDateTime nowVn = LocalDateTime.now(TestEventExamService.VN_ZONE);
+
+        TestEventRegistration expiredReg = new TestEventRegistration();
+        expiredReg.setId(301L);
+        expiredReg.setShift(testShift);
+        expiredReg.setUser(testStudent);
+        expiredReg.setStatus("IN_PROGRESS");
+        expiredReg.setExamStartedAt(Timestamp.valueOf(nowVn.minusMinutes(65)));
+        expiredReg.setStudentAnswers("{\"READING_1\":\"TRUE\"}");
+
+        TestEventRegistration activeReg = new TestEventRegistration();
+        activeReg.setId(302L);
+        activeReg.setShift(testShift);
+        activeReg.setUser(testStudent);
+        activeReg.setStatus("IN_PROGRESS");
+        activeReg.setExamStartedAt(Timestamp.valueOf(nowVn.minusMinutes(15)));
+        activeReg.setStudentAnswers("{\"READING_1\":\"FALSE\"}");
+
+        TestEventQuestion q1 = new TestEventQuestion();
+        q1.setSkill("READING");
+        q1.setQuestionNumber(1);
+        q1.setCorrectAnswer("TRUE");
+
+        when(registrationRepository.findActiveUnsubmittedRegistrations()).thenReturn(List.of(expiredReg, activeReg));
+        when(questionRepository.findByTestEventIdOrderBySkillAscQuestionNumberAsc(1L)).thenReturn(List.of(q1));
+
+        int finalized = examService.autoFinalizeAllExpiredExams();
+
+        assertThat(finalized).isEqualTo(1);
+        assertThat(expiredReg.getStatus()).isEqualTo("ATTENDED");
+        assertThat(expiredReg.getAutoFinalized()).isTrue();
+        assertThat(expiredReg.getReadingCorrectCount()).isEqualTo(1);
+        assertThat(activeReg.getStatus()).isEqualTo("IN_PROGRESS");
+        assertThat(activeReg.getExamSubmittedAt()).isNull();
+        verify(registrationRepository, times(1)).save(expiredReg);
+        verify(registrationRepository, never()).save(activeReg);
+    }
+
+    @Test
+    @DisplayName("regradeAllRegistrations bỏ qua bản nháp IN_PROGRESS và CANCELLED, chỉ chấm lại bài đã nộp")
+    void testRegradeAllRegistrations_SkipsInProgressAndCancelled() {
+        LocalDateTime nowVn = LocalDateTime.now(TestEventExamService.VN_ZONE);
+
+        TestEventRegistration submittedReg = new TestEventRegistration();
+        submittedReg.setId(401L);
+        submittedReg.setShift(testShift);
+        submittedReg.setUser(testStudent);
+        submittedReg.setStatus("ATTENDED");
+        submittedReg.setExamStartedAt(Timestamp.valueOf(nowVn.minusMinutes(50)));
+        submittedReg.setExamSubmittedAt(Timestamp.valueOf(nowVn.minusMinutes(10)));
+        submittedReg.setStudentAnswers("{\"READING_1\":\"TRUE\"}");
+
+        TestEventRegistration draftReg = new TestEventRegistration();
+        draftReg.setId(402L);
+        draftReg.setShift(testShift);
+        draftReg.setUser(testStudent);
+        draftReg.setStatus("IN_PROGRESS");
+        draftReg.setExamStartedAt(Timestamp.valueOf(nowVn.minusMinutes(5)));
+        draftReg.setStudentAnswers("{\"READING_1\":\"TRUE\"}");
+
+        TestEventRegistration cancelledReg = new TestEventRegistration();
+        cancelledReg.setId(403L);
+        cancelledReg.setShift(testShift);
+        cancelledReg.setUser(testStudent);
+        cancelledReg.setStatus("CANCELLED");
+        cancelledReg.setExamSubmittedAt(Timestamp.valueOf(nowVn.minusMinutes(20)));
+        cancelledReg.setStudentAnswers("{\"READING_1\":\"TRUE\"}");
+
+        TestEventQuestion q1 = new TestEventQuestion();
+        q1.setSkill("READING");
+        q1.setQuestionNumber(1);
+        q1.setCorrectAnswer("TRUE");
+
+        when(eventRepository.findById(1L)).thenReturn(Optional.of(testEvent));
+        when(registrationRepository.findByShiftTestEventId(1L)).thenReturn(List.of(submittedReg, draftReg, cancelledReg));
+        when(questionRepository.findByTestEventIdOrderBySkillAscQuestionNumberAsc(1L)).thenReturn(List.of(q1));
+
+        int count = examService.regradeAllRegistrations(1L);
+
+        assertThat(count).isEqualTo(1);
+        verify(registrationRepository, times(1)).save(submittedReg);
+        verify(registrationRepository, never()).save(draftReg);
+        verify(registrationRepository, never()).save(cancelledReg);
     }
 }

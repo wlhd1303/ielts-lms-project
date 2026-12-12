@@ -31,4 +31,16 @@ public class EventLeaderboardDto {
     
     @Builder.Default
     private List<EventLeaderboardItemDto> rankings = new ArrayList<>();
+
+    @Builder.Default
+    private List<ShiftSummaryDto> shifts = new ArrayList<>();
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ShiftSummaryDto {
+        private Long id;
+        private String shiftName;
+    }
 }

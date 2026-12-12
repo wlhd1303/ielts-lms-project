@@ -24,4 +24,7 @@ public interface TestEventRegistrationRepository extends JpaRepository<TestEvent
     Optional<TestEventRegistration> findByShiftIdAndUserId(@Param("shiftId") Long shiftId, @Param("userId") Long userId);
 
     boolean existsByShiftIdAndUserIdAndStatusNot(Long shiftId, Long userId, String status);
+
+    @Query("SELECT r FROM TestEventRegistration r WHERE r.examStartedAt IS NOT NULL AND r.examSubmittedAt IS NULL AND (r.status IS NULL OR r.status NOT IN ('CANCELLED', 'ATTENDED', 'SUBMITTED'))")
+    List<TestEventRegistration> findActiveUnsubmittedRegistrations();
 }

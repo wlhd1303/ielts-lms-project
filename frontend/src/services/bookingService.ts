@@ -250,6 +250,7 @@ export interface EventLeaderboardData {
   myRank?: EventLeaderboardItem;
   topThree: EventLeaderboardItem[];
   rankings: EventLeaderboardItem[];
+  shifts?: Array<{ id: number; shiftName: string }>;
 }
 
 export interface EventExamConfig {
@@ -335,6 +336,11 @@ export const bookingService = {
   // --- SỰ KIỆN & THI TEST TRỰC TIẾP ---
   getOpenEvents: async (): Promise<TestEvent[]> => {
     const res: any = await axiosClient.get('/api/booking/events/open');
+    return res.data || res;
+  },
+
+  getPublishedEventsForLeaderboard: async (): Promise<TestEvent[]> => {
+    const res: any = await axiosClient.get('/api/booking/events/published');
     return res.data || res;
   },
 

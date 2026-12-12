@@ -60,6 +60,7 @@ public class EventLeaderboardComprehensiveTest {
         testEvent.setDurationMinutes(60);
         testEvent.setStatus("OPEN");
         testEvent.setIsLeaderboardPublic(true);
+        testEvent.setIsPublished(true);
 
         // Tạo 2 ca thi
         shiftMorning = new TestEventShift();
@@ -77,6 +78,8 @@ public class EventLeaderboardComprehensiveTest {
         shiftAfternoon.setStartTime("14:00");
         shiftAfternoon.setEndTime("16:00");
         shiftAfternoon.setMaxCapacity(50);
+
+        testEvent.setShifts(Arrays.asList(shiftMorning, shiftAfternoon));
 
         // Tạo các câu hỏi mẫu để test phân tích câu bẫy (Hardest questions)
         allQuestions = new ArrayList<>();
@@ -215,7 +218,7 @@ public class EventLeaderboardComprehensiveTest {
         );
         regD.setStudentAnswers(objectMapper.writeValueAsString(ansD));
 
-        allRegistrations = Arrays.asList(regA, regB, regC, regD);
+        allRegistrations = new ArrayList<>(Arrays.asList(regA, regB, regC, regD));
 
         // Tạo dynamic proxies cho Repositories (thuần Java JDK Proxy, không cần ByteBuddy hay Agent)
         eventRepository = (TestEventRepository) Proxy.newProxyInstance(
@@ -400,5 +403,92 @@ public class EventLeaderboardComprehensiveTest {
         assertTrue(csvString.contains("Trần Thị B"));
         assertTrue(csvString.contains("Lê Hoàng C"));
         assertTrue(csvString.contains("Phạm Minh D"));
+    }
+
+    @Test
+    @DisplayName("Test 7: Sự kiện chưa công khai (isPublished=false) bị chặn với học viên nhưng Admin vẫn xem được")
+    void testUnpublishedEventAccessControl() {
+        testEvent.setIsPublished(false);
+
+        RuntimeException ex = assertThrows(RuntimeException.class,
+                () -> examService.getEventLeaderboard(testEvent.getId(), null, "OVERALL", studentA, false));
+        assertTrue(ex.getMessage().contains("chưa được công khai"));
+
+        EventLeaderboardDto adminView = examService.getEventLeaderboard(testEvent.getId(), null, "OVERALL", adminUser, true);
+        assertEquals(4, adminView.getTotalParticipants());
+    }
+
+    @Test
+    @DisplayName("Test 8: Loại bỏ bài kiểm thử của ROLE_ADMIN khỏi bảng xếp hạng và thống kê")
+    void testExcludesAdminRegistrationsFromLeaderboard() {
+        TestEventRegistration adminReg = new TestEventRegistration();
+        adminReg.setId(5999L);
+        adminReg.setShift(shiftMorning);
+        adminReg.setUser(adminUser);
+        adminReg.setFullName("Admin Tester");
+        adminReg.setStatus("ATTENDED");
+        adminReg.setScoreReading(9.0);
+        adminReg.setScoreListening(9.0);
+        adminReg.setOverallScore(9.0);
+        adminReg.setReadingCorrectCount(40);
+        adminReg.setListeningCorrectCount(40);
+        adminReg.setExamStartedAt(Timestamp.valueOf(LocalDateTime.now().minusMinutes(5)));
+        adminReg.setExamSubmittedAt(Timestamp.valueOf(LocalDateTime.now()));
+        allRegistrations.add(adminReg);
+
+        EventLeaderboardDto lb = examService.getEventLeaderboard(testEvent.getId(), null, "OVERALL", studentA, false);
+        assertEquals(4, lb.getTotalParticipants());
+        assertTrue(lb.getRankings().stream().noneMatch(r -> "Admin Tester".equals(r.getFullName())));
+        assertEquals(8.5, lb.getHighestScore());
+    }
+
+    @Test
+    @DisplayName("Test 9: Đồng hạng (1, 2, 2, 4) khi bằng điểm, số câu đúng và thời gian làm bài")
+    void testSharedRankingOnExactTie() {
+        TestEventRegistration regCTie = allRegistrations.get(2); // Student C
+        regCTie.setExamStartedAt(allRegistrations.get(1).getExamStartedAt());
+        regCTie.setExamSubmittedAt(allRegistrations.get(1).getExamSubmittedAt());
+
+        EventLeaderboardDto lb = examService.getEventLeaderboard(testEvent.getId(), null, "OVERALL", null, false);
+        assertEquals(1, lb.getRankings().get(0).getRank());
+        assertEquals(2, lb.getRankings().get(1).getRank());
+        assertEquals(2, lb.getRankings().get(2).getRank());
+        assertEquals(4, lb.getRankings().get(3).getRank());
+    }
+
+    @Test
+    @DisplayName("Test 10: correctCount, totalQuestions khớp skillFilter và shifts được trả về trên EventLeaderboardDto")
+    void testSkillSpecificCountsAndShiftsReturned() {
+        EventLeaderboardDto overallLb = examService.getEventLeaderboard(testEvent.getId(), null, "OVERALL", null, false);
+        assertEquals(2, overallLb.getShifts().size());
+        assertEquals("Ca Sáng 09:00", overallLb.getShifts().get(0).getShiftName());
+        assertEquals(5, overallLb.getRankings().get(0).getTotalQuestions());
+        assertEquals(38 + 35, overallLb.getRankings().get(0).getCorrectCount());
+
+        EventLeaderboardDto readingLb = examService.getEventLeaderboard(testEvent.getId(), null, "READING", null, false);
+        assertEquals(5, readingLb.getRankings().get(0).getTotalQuestions());
+        assertEquals(38, readingLb.getRankings().get(0).getCorrectCount());
+
+        EventLeaderboardDto listeningLb = examService.getEventLeaderboard(testEvent.getId(), null, "LISTENING", null, false);
+        assertEquals(40, listeningLb.getRankings().get(0).getTotalQuestions());
+        assertEquals(35, listeningLb.getRankings().get(0).getCorrectCount());
+    }
+
+    @Test
+    @DisplayName("Test 11: Sanitize chống CSV Formula Injection cho tên, username, ca thi")
+    void testExportCsvSanitizesFormulaInjection() {
+        TestEventRegistration evilReg = allRegistrations.get(0);
+        evilReg.setFullName("=CMD(\"calc\")");
+        evilReg.getUser().setUsername("+SUM(1,2)");
+        evilReg.setPhone("-12345");
+        evilReg.setEmail("@evil.com");
+
+        byte[] csvBytes = examService.exportLeaderboardCsv(testEvent.getId(), null);
+        String csvString = new String(csvBytes, StandardCharsets.UTF_8);
+
+        assertTrue(csvString.contains("\"'=CMD(\"\"calc\"\")\""));
+        assertTrue(csvString.contains("\"'+SUM(1,2)\""));
+        assertTrue(csvString.contains("\"'-12345\""));
+        assertTrue(csvString.contains("\"'@evil.com\""));
     }
 }

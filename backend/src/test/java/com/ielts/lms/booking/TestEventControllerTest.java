@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ielts.lms.booking.controller.TestEventController;
 import com.ielts.lms.booking.dto.RegisterEventShiftDto;
 import com.ielts.lms.booking.entity.TestEvent;
+import com.ielts.lms.booking.entity.TestEventQuestion;
 import com.ielts.lms.booking.entity.TestEventRegistration;
 import com.ielts.lms.booking.service.ExamPdfExportService;
 import com.ielts.lms.booking.service.TestEventExamService;
@@ -71,19 +72,53 @@ class TestEventControllerTest {
     }
 
     @Test
-    @DisplayName("TC-EVT-API-01: GET /api/booking/events/open trả về danh sách đợt thi đang mở")
+    @DisplayName("TC-EVT-API-01: GET /api/booking/events/open trả về danh sách đợt thi đang mở không lộ đáp án/đề thi")
     void testGetOpenEvents() throws Exception {
+        TestEventQuestion q = new TestEventQuestion();
+        q.setSkill("READING");
+        q.setQuestionNumber(1);
+        q.setCorrectAnswer("SECRET_ANSWER");
+
         TestEvent event = new TestEvent();
         event.setId(1L);
         event.setTitle("Mock Test Tháng 10");
         event.setStatus("OPEN");
+        event.setPdfUrl("https://secret.example/test.pdf");
+        event.setAudioUrl("https://secret.example/audio.mp3");
+        event.setPassageText("Secret passage text");
+        event.setQuestions(List.of(q));
 
         when(eventService.getOpenEvents()).thenReturn(List.of(event));
 
         mockMvc.perform(get("/api/booking/events/open"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].title").value("Mock Test Tháng 10"));
+                .andExpect(jsonPath("$[0].title").value("Mock Test Tháng 10"))
+                .andExpect(jsonPath("$[0].questions").doesNotExist())
+                .andExpect(jsonPath("$[0].correctAnswer").doesNotExist())
+                .andExpect(jsonPath("$[0].pdfUrl").doesNotExist())
+                .andExpect(jsonPath("$[0].audioUrl").doesNotExist())
+                .andExpect(jsonPath("$[0].passageText").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("TC-EVT-API-01B: GET /api/booking/events/published trả về các kỳ thi đã công khai (cả OPEN và COMPLETED) không lộ đề")
+    void testGetPublishedEvents() throws Exception {
+        TestEvent event = new TestEvent();
+        event.setId(2L);
+        event.setTitle("Mock Test Tháng 9 (Đã Kết Thúc)");
+        event.setStatus("COMPLETED");
+        event.setIsPublished(true);
+        event.setPdfUrl("https://secret.example/past.pdf");
+
+        when(eventService.getPublishedEvents()).thenReturn(List.of(event));
+
+        mockMvc.perform(get("/api/booking/events/published"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(2))
+                .andExpect(jsonPath("$[0].status").value("COMPLETED"))
+                .andExpect(jsonPath("$[0].pdfUrl").doesNotExist())
+                .andExpect(jsonPath("$[0].questions").doesNotExist());
     }
 
     @Test

@@ -151,6 +151,7 @@ class OnlineExamComprehensiveTest {
         testEvent.setDurationMinutes(120);
         testEvent.setLocation("Online Test Room");
         testEvent.setAllowReview(true);
+        testEvent.setIsPublished(true);
 
         testShift = new TestEventShift();
         testShift.setId(800L);

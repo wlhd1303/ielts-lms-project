@@ -17,6 +17,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
@@ -41,6 +42,13 @@ public class TestEventService {
     }
 
     /**
+     * Lấy danh sách sự kiện thi đã công khai cho Bảng xếp hạng (cả OPEN, CLOSED, COMPLETED)
+     */
+    public List<TestEvent> getPublishedEvents() {
+        return eventRepository.findByIsPublishedTrueOrderByEventDateDesc();
+    }
+
+    /**
      * Lấy toàn bộ sự kiện cho Admin
      */
     public List<TestEvent> getAllEventsAdmin() {
@@ -53,6 +61,7 @@ public class TestEventService {
     @Transactional
     public TestEvent createEvent(CreateTestEventDto dto, User currentUser) {
         TestEvent event = new TestEvent();
+        LocalDate previousEventDate = event.getEventDate();
         event.setTitle(dto.getTitle().trim());
         event.setDescription(dto.getDescription());
         event.setEventDate(dto.getEventDate());
@@ -95,6 +104,7 @@ public class TestEventService {
         TestEvent event = eventRepository.findById(eventId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy kỳ thi thử có ID " + eventId));
 
+        LocalDate previousEventDate = event.getEventDate();
         event.setTitle(dto.getTitle().trim());
         event.setDescription(dto.getDescription());
         event.setEventDate(dto.getEventDate());
@@ -147,7 +157,7 @@ public class TestEventService {
                 if (shiftToUse != null) {
                     boolean timeOrDateChanged = (shiftToUse.getStartTime() != null && !shiftToUse.getStartTime().trim().equals(sDto.getStartTime().trim()))
                             || (shiftToUse.getEndTime() != null && !shiftToUse.getEndTime().trim().equals(sDto.getEndTime().trim()))
-                            || (dto.getEventDate() != null && !dto.getEventDate().equals(event.getEventDate()));
+                            || (dto.getEventDate() != null && !dto.getEventDate().equals(previousEventDate));
 
                     shiftToUse.setShiftName(sDto.getShiftName().trim());
                     shiftToUse.setStartTime(sDto.getStartTime().trim());
@@ -228,12 +238,12 @@ public class TestEventService {
      * Học viên đăng ký ca thi với cơ chế khóa số lượng an toàn
      */
     @Transactional
-    public synchronized TestEventRegistration registerShift(RegisterEventShiftDto dto, User currentUser) {
+    public TestEventRegistration registerShift(RegisterEventShiftDto dto, User currentUser) {
         if (currentUser == null) {
             throw new RuntimeException("Bạn cần đăng nhập để đăng ký ca thi!");
         }
 
-        TestEventShift shift = shiftRepository.findById(dto.getShiftId())
+        TestEventShift shift = shiftRepository.findByIdForUpdate(dto.getShiftId())
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy ca thi đã chọn!"));
 
         TestEvent event = shift.getTestEvent();
@@ -282,29 +292,40 @@ public class TestEventService {
      * Học viên hủy đăng ký ca thi trước hạn
      */
     @Transactional
-    public synchronized void cancelRegistration(Long registrationId, User currentUser) {
+    public void cancelRegistration(Long registrationId, User currentUser) {
         TestEventRegistration reg = registrationRepository.findById(registrationId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin đăng ký ca thi!"));
 
-        boolean isAdmin = currentUser != null && ("ROLE_ADMIN".equals(currentUser.getRole()) || "ADMIN".equals(currentUser.getRole()));
+        boolean isAdmin = currentUser != null && ("ROLE_ADMIN".equalsIgnoreCase(currentUser.getRole()) || "ADMIN".equalsIgnoreCase(currentUser.getRole()));
         boolean isOwner = currentUser != null && reg.getUser() != null && Objects.equals(reg.getUser().getId(), currentUser.getId());
 
         if (!isAdmin && !isOwner) {
             throw new RuntimeException("Bạn không có quyền hủy đăng ký ca thi này!");
         }
 
-        if ("CANCELLED".equals(reg.getStatus())) {
+        if ("CANCELLED".equalsIgnoreCase(reg.getStatus())) {
             return;
+        }
+
+        if (!isAdmin && (reg.getExamStartedAt() != null
+                || reg.getExamSubmittedAt() != null
+                || "IN_PROGRESS".equalsIgnoreCase(reg.getStatus())
+                || "SUBMITTED".equalsIgnoreCase(reg.getStatus())
+                || "ATTENDED".equalsIgnoreCase(reg.getStatus()))) {
+            throw new RuntimeException("Không thể hủy đăng ký sau khi đã bắt đầu hoặc hoàn thành bài thi!");
         }
 
         reg.setStatus("CANCELLED");
         registrationRepository.save(reg);
 
         // Giảm sĩ số ca thi
-        TestEventShift shift = reg.getShift();
-        if (shift != null && shift.getCurrentRegistered() > 0) {
-            shift.setCurrentRegistered(shift.getCurrentRegistered() - 1);
-            shiftRepository.save(shift);
+        TestEventShift regShift = reg.getShift();
+        if (regShift != null) {
+            TestEventShift lockedShift = shiftRepository.findByIdForUpdate(regShift.getId()).orElse(regShift);
+            if (lockedShift.getCurrentRegistered() != null && lockedShift.getCurrentRegistered() > 0) {
+                lockedShift.setCurrentRegistered(lockedShift.getCurrentRegistered() - 1);
+                shiftRepository.save(lockedShift);
+            }
         }
     }
 

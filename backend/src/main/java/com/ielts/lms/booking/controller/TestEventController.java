@@ -1,7 +1,7 @@
 package com.ielts.lms.booking.controller;
 
+import com.ielts.lms.booking.dto.PublicTestEventDto;
 import com.ielts.lms.booking.dto.RegisterEventShiftDto;
-import com.ielts.lms.booking.entity.TestEvent;
 import com.ielts.lms.booking.entity.TestEventRegistration;
 import com.ielts.lms.booking.service.ExamPdfExportService;
 import com.ielts.lms.booking.service.TestEventService;
@@ -15,10 +15,12 @@ import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/booking/events")
@@ -34,8 +36,22 @@ public class TestEventController {
      * Danh sách sự kiện thi đang mở đăng ký
      */
     @GetMapping("/open")
-    public ResponseEntity<List<TestEvent>> getOpenEvents() {
-        return ResponseEntity.ok(eventService.getOpenEvents());
+    public ResponseEntity<List<PublicTestEventDto>> getOpenEvents() {
+        List<PublicTestEventDto> dtos = eventService.getOpenEvents().stream()
+                .map(PublicTestEventDto::fromEntity)
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(dtos);
+    }
+
+    /**
+     * Danh sách các sự kiện thi đã công khai (phục vụ Bảng Xếp Hạng)
+     */
+    @GetMapping("/published")
+    public ResponseEntity<List<PublicTestEventDto>> getPublishedEvents() {
+        List<PublicTestEventDto> dtos = eventService.getPublishedEvents().stream()
+                .map(PublicTestEventDto::fromEntity)
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(dtos);
     }
 
     /**
@@ -164,9 +180,10 @@ public class TestEventController {
     }
 
     /**
-     * Người dùng tự reset lượt thi của mình (Admin khi kiểm thử hoặc được cấp quyền)
+     * Admin tự reset lượt thi của mình trong ca thi để kiểm thử
      */
     @PostMapping("/shifts/{shiftId}/reset-my-exam")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> resetMyExam(@PathVariable Long shiftId) {
         User currentUser = userService.getMyProfile();
         examService.resetMyExamInShift(shiftId, currentUser);
