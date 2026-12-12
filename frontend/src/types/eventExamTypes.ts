@@ -84,6 +84,30 @@ export const getGoogleDriveFileId = (url?: string): string | null => {
   return match && match[1] ? match[1] : null;
 };
 
+/**
+ * Chuẩn hóa URL audio phòng thi: mặc định file mẫu nếu rỗng, giữ nguyên path nội bộ '/',
+ * tự động đi qua backend Audio Proxy nếu là link Google Drive hoặc forceProxy=true.
+ */
+export const resolveExamAudioUrl = (
+  rawUrl: string | undefined,
+  backendBaseUrl: string,
+  forceProxy = false
+): string => {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) {
+    return '/sample-ielts-listening.wav';
+  }
+  if (trimmed.startsWith('/')) {
+    return trimmed;
+  }
+  const base = (backendBaseUrl || '').replace(/\/+$/, '');
+  const isDrive = trimmed.includes('drive.google.com') || trimmed.includes('docs.google.com');
+  if (isDrive || forceProxy) {
+    return `${base}/api/booking/audio-proxy?url=${encodeURIComponent(trimmed)}`;
+  }
+  return trimmed;
+};
+
 export const parsePassageData = (rawText?: string): PassageData[] => {
   if (!rawText || !rawText.trim()) {
     return DEFAULT_PASSAGES;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   bookingService,
@@ -6,14 +6,21 @@ import {
   type StartExamResponse,
   type ExamSubmissionResult,
 } from '../../services/bookingService';
+import { getBackendBaseUrl } from '../../services/axiosClient';
 import {
   parsePassageData,
   parseQuestionData,
   formatPromptBlanks,
   type PassageData,
   normalizeImageUrl,
-  getGoogleDriveFileId
+  getGoogleDriveFileId,
+  resolveExamAudioUrl
 } from '../../types/eventExamTypes';
+import HighlightableText, {
+  type HighlightRange,
+  mergeRanges,
+  getSelectionOffsets,
+} from '../../components/exam/HighlightableText';
 import TextHighlightViewer from '../../components/exam/TextHighlightViewer';
 import InteractivePdfViewer from '../../components/InteractivePdfViewer';
 import EventLeaderboardModal from '../../components/booking/EventLeaderboardModal';
@@ -84,9 +91,15 @@ export default function EventExamRoom() {
     danger?: boolean;
   } | null>(null);
 
-  // Audio Safari AutoPlay Fallback
+  // Audio Safari AutoPlay Fallback, Proxy Fallback, Playback Rate & Sound Check
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const soundCheckCtxRef = useRef<AudioContext | null>(null);
+  const soundCheckTimerRef = useRef<number | null>(null);
   const [audioPlayBlocked, setAudioPlayBlocked] = useState(false);
+  const [audioUseProxyFallback, setAudioUseProxyFallback] = useState(false);
+  const [audioLoadError, setAudioLoadError] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState<number>(1);
+  const [soundCheckState, setSoundCheckState] = useState<'idle' | 'playing' | 'done'>('idle');
 
   // Local storage auto-save keys (scoped theo registrationId để tránh xung đột tài khoản)
   const regId = regIdRef.current ?? accessStatus?.registrationId ?? examData?.registrationId;
@@ -111,8 +124,18 @@ export default function EventExamRoom() {
       ? `event_text_hl_reg_${rid}_${skill}_p${passageNum}`
       : `event_text_hl_${shiftIdNum}_${skill}_p${passageNum}`;
   };
+  const getQuestionHighlightKey = (skill: string, customRegId?: number) => {
+    const rid = customRegId ?? regIdRef.current ?? accessStatus?.registrationId ?? examData?.registrationId;
+    return rid ? `event_q_hl_reg_${rid}_${skill}` : `event_q_hl_${shiftIdNum}_${skill}`;
+  };
   const clearAllPassageTextHighlights = (customRegId?: number) => {
     ['READING', 'LISTENING'].forEach((sk) => {
+      try {
+        localStorage.removeItem(getQuestionHighlightKey(sk, customRegId));
+        localStorage.removeItem(`event_q_hl_${shiftIdNum}_${sk}`);
+      } catch {
+        // ignore
+      }
       [1, 2, 3, 4].forEach((pNum) => {
         try {
           localStorage.removeItem(getTextHighlightKey(sk, pNum, customRegId));
@@ -376,9 +399,11 @@ export default function EventExamRoom() {
 
   const confirmSwitchToReading = () => {
     if (!examData) return;
+    void triggerServerDraftSave();
     setConfirmModal(null);
     setCompletedListening(true);
     setCurrentStage('READING');
+    setActivePassageId(1);
     setMobileTab('content');
     try {
       localStorage.setItem(getStageKey(regIdRef.current ?? examData.registrationId), 'READING');
@@ -477,7 +502,18 @@ export default function EventExamRoom() {
     };
   }, [examData, resultRecord, shiftIdNum]);
 
-  // Safari Audio AutoPlay fallback check
+  // Safari Audio AutoPlay fallback check & audio state sync
+  useEffect(() => {
+    setAudioUseProxyFallback(false);
+    setAudioLoadError(false);
+  }, [examData?.audioUrl]);
+
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.playbackRate = playbackRate;
+    }
+  }, [playbackRate, examData?.audioUrl, currentStage, audioUseProxyFallback]);
+
   useEffect(() => {
     if (!examData || resultRecord) return;
     const isListeningStage =
@@ -489,6 +525,7 @@ export default function EventExamRoom() {
     }
     const audioEl = audioRef.current;
     if (!audioEl) return;
+    audioEl.playbackRate = playbackRate;
     const playPromise = audioEl.play();
     if (playPromise && typeof playPromise.catch === 'function') {
       playPromise.catch(() => {
@@ -496,6 +533,95 @@ export default function EventExamRoom() {
       });
     }
   }, [examData, currentStage, resultRecord]);
+
+  const skipAudio = (deltaSeconds: number) => {
+    const audioEl = audioRef.current;
+    if (!audioEl) return;
+    const duration = Number.isFinite(audioEl.duration) ? audioEl.duration : Infinity;
+    audioEl.currentTime = Math.max(0, Math.min(duration, audioEl.currentTime + deltaSeconds));
+  };
+
+  useEffect(() => {
+    return () => {
+      if (soundCheckTimerRef.current !== null) {
+        window.clearTimeout(soundCheckTimerRef.current);
+        soundCheckTimerRef.current = null;
+      }
+      if (soundCheckCtxRef.current) {
+        soundCheckCtxRef.current.close().catch(() => {});
+        soundCheckCtxRef.current = null;
+      }
+    };
+  }, []);
+
+  const playSoundCheck = async () => {
+    let ctx: AudioContext | null = null;
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) {
+        setNoticeMsg('Trình duyệt của bạn không hỗ trợ kiểm tra âm thanh trực tiếp. Vui lòng kiểm tra âm lượng thiết bị.');
+        return;
+      }
+      if (soundCheckTimerRef.current !== null) {
+        window.clearTimeout(soundCheckTimerRef.current);
+        soundCheckTimerRef.current = null;
+      }
+      if (soundCheckCtxRef.current) {
+        soundCheckCtxRef.current.close().catch(() => {});
+        soundCheckCtxRef.current = null;
+      }
+      ctx = new AudioCtx();
+      soundCheckCtxRef.current = ctx;
+      if (ctx.state === 'suspended') {
+        await ctx.resume();
+      }
+      setSoundCheckState('playing');
+      const now = ctx.currentTime;
+      const notes = [523.25, 659.25, 783.99]; // C5 - E5 - G5 chime (~1.2s)
+      notes.forEach((freq, idx) => {
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.25);
+
+        const start = now + idx * 0.25;
+        const end = start + 0.55;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.18, start + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.0001, end);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(end + 0.02);
+      });
+
+      soundCheckTimerRef.current = window.setTimeout(() => {
+        soundCheckTimerRef.current = null;
+        if (soundCheckCtxRef.current) {
+          soundCheckCtxRef.current.close().catch(() => {});
+          soundCheckCtxRef.current = null;
+        }
+        setSoundCheckState('done');
+      }, 1250);
+    } catch {
+      if (ctx) {
+        try {
+          ctx.close().catch(() => {});
+        } catch {
+          // ignore
+        }
+      }
+      if (soundCheckCtxRef.current === ctx) {
+        soundCheckCtxRef.current = null;
+      }
+      setSoundCheckState('idle');
+      setNoticeMsg('Không thể phát âm thanh thử. Hãy kiểm tra quyền âm thanh trên trình duyệt.');
+    }
+  };
 
   // Cập nhật đáp án & tự động lưu 2 tầng (localStorage + Server DB debounce)
   const handleAnswerChange = (key: string, value: string) => {
@@ -664,6 +790,11 @@ export default function EventExamRoom() {
       setLoading(true);
       await bookingService.resetMyExam(shiftIdNum);
       clearExamLocalStorage(regIdRef.current ?? examData?.registrationId);
+      setQuestionHighlights({});
+      setPendingQuestionHighlights([]);
+      setQuestionFloatingMenu({ x: 0, y: 0, visible: false });
+      setAudioUseProxyFallback(false);
+      setAudioLoadError(false);
       setResultRecord(null);
       setExamData(null);
       setAnswers({});
@@ -681,37 +812,127 @@ export default function EventExamRoom() {
     }
   };
 
-  // --- HIGHLIGHT CÂU HỎI & ĐỀ BÀI (QUESTION SHEET) ---
+  // --- HIGHLIGHT CÂU HỎI & LỰA CHỌN BỀN VỮNG THEO OFFSET (REACT STATE + LOCALSTORAGE) ---
+  interface PendingQuestionHighlight {
+    itemId: string;
+    start: number;
+    end: number;
+  }
+
+  const effectiveSkill: 'LISTENING' | 'READING' = examData
+    ? examData.skillType === 'BOTH'
+      ? currentStage
+      : examData.skillType === 'LISTENING'
+      ? 'LISTENING'
+      : 'READING'
+    : 'READING';
+
   const questionSheetRef = useRef<HTMLDivElement>(null);
-  const pendingQuestionRangeRef = useRef<Range | null>(null);
+  const questionTouchTimerRef = useRef<number | null>(null);
+  const [questionHighlights, setQuestionHighlights] = useState<Record<string, HighlightRange[]>>({});
+  const [pendingQuestionHighlights, setPendingQuestionHighlights] = useState<PendingQuestionHighlight[]>([]);
   const [questionFloatingMenu, setQuestionFloatingMenu] = useState<{ x: number; y: number; visible: boolean }>({
     x: 0,
     y: 0,
     visible: false,
   });
 
-  const handleQuestionMouseUp = () => {
-    const sel = window.getSelection();
-    if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
-      pendingQuestionRangeRef.current = null;
-      setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
-      return;
+  // Nạp lại highlights câu hỏi theo registrationId + kỹ năng
+  useEffect(() => {
+    const key = getQuestionHighlightKey(effectiveSkill);
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) {
+        setQuestionHighlights({});
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const sanitized: Record<string, HighlightRange[]> = {};
+        Object.entries(parsed).forEach(([itemId, ranges]) => {
+          if (Array.isArray(ranges)) {
+            const valid = ranges.filter(
+              (r: any) => typeof r?.start === 'number' && typeof r?.end === 'number' && r.end > r.start
+            );
+            const merged = mergeRanges(valid, Number.MAX_SAFE_INTEGER);
+            if (merged.length > 0) {
+              sanitized[itemId] = merged;
+            }
+          }
+        });
+        setQuestionHighlights(sanitized);
+      } else {
+        setQuestionHighlights({});
+      }
+    } catch {
+      setQuestionHighlights({});
     }
-    const text = sel.toString().trim();
-    if (text.length === 0) {
-      pendingQuestionRangeRef.current = null;
+    setPendingQuestionHighlights([]);
+    setQuestionFloatingMenu({ x: 0, y: 0, visible: false });
+  }, [regId, effectiveSkill, shiftIdNum]);
+
+  const persistQuestionHighlights = useCallback(
+    (nextMap: Record<string, HighlightRange[]>) => {
+      const key = getQuestionHighlightKey(effectiveSkill);
+      try {
+        if (Object.keys(nextMap).length > 0) {
+          localStorage.setItem(key, JSON.stringify(nextMap));
+        } else {
+          localStorage.removeItem(key);
+        }
+      } catch {
+        // ignore storage errors
+      }
+    },
+    [effectiveSkill, regId, shiftIdNum]
+  );
+
+  const collectSelectedQuestionItems = useCallback((range: Range): PendingQuestionHighlight[] => {
+    const sheet = questionSheetRef.current;
+    if (!sheet || range.collapsed) return [];
+    const itemNodes = sheet.querySelectorAll<HTMLElement>('[data-hl-item-id]');
+    const items: PendingQuestionHighlight[] = [];
+    itemNodes.forEach((el) => {
+      const itemId = el.getAttribute('data-hl-item-id');
+      if (!itemId) return;
+      const rawText = el.textContent || '';
+      if (!rawText) return;
+      const offsets = getSelectionOffsets(range, el, rawText.length);
+      if (offsets) {
+        let { start, end } = offsets;
+        while (start < end && /\s/.test(rawText[start])) start++;
+        while (end > start && /\s/.test(rawText[end - 1])) end--;
+        if (end > start) {
+          items.push({ itemId, start, end });
+        }
+      }
+    });
+    return items;
+  }, []);
+
+  const detectQuestionSelection = useCallback(() => {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0 || !sel.toString().trim()) {
+      setPendingQuestionHighlights([]);
       setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
       return;
     }
 
     const range = sel.getRangeAt(0);
     if (!questionSheetRef.current?.contains(range.commonAncestorContainer)) {
-      pendingQuestionRangeRef.current = null;
+      setPendingQuestionHighlights([]);
       setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
       return;
     }
 
-    pendingQuestionRangeRef.current = range.cloneRange();
+    const items = collectSelectedQuestionItems(range);
+    if (items.length === 0) {
+      setPendingQuestionHighlights([]);
+      setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
+      return;
+    }
+
+    setPendingQuestionHighlights(items);
     const rect = range.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
       setQuestionFloatingMenu({
@@ -720,67 +941,117 @@ export default function EventExamRoom() {
         visible: true,
       });
     }
+  }, [collectSelectedQuestionItems]);
+
+  const handleQuestionMouseUp = () => {
+    detectQuestionSelection();
   };
 
-  const applyQuestionHighlight = () => {
-    const sel = window.getSelection();
-    const hasLiveSelection = sel && sel.rangeCount > 0 && !sel.isCollapsed;
-    const range = hasLiveSelection ? sel.getRangeAt(0) : pendingQuestionRangeRef.current;
-    if (!range || range.collapsed) return;
-    const text = (hasLiveSelection ? sel.toString() : range.toString()).trim();
-    if (!text) return;
-
-    try {
-      const mark = document.createElement('mark');
-      mark.className = 'ielts-question-hl bg-amber-300/90 text-inherit rounded-[2px] cursor-pointer transition-colors hover:bg-amber-400';
-      mark.style.padding = '0';
-      mark.style.margin = '0';
-      mark.title = 'Click để bỏ highlight';
-      try {
-        range.surroundContents(mark);
-      } catch {
-        const fragment = range.extractContents();
-        mark.appendChild(fragment);
-        range.insertNode(mark);
-      }
-    } catch (e) {
-      console.warn('Không thể bọc highlight câu hỏi:', e);
+  const handleQuestionTouchEnd = () => {
+    if (questionTouchTimerRef.current !== null) {
+      window.clearTimeout(questionTouchTimerRef.current);
     }
-    sel?.removeAllRanges();
-    pendingQuestionRangeRef.current = null;
+    questionTouchTimerRef.current = window.setTimeout(() => {
+      detectQuestionSelection();
+    }, 120);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (questionTouchTimerRef.current !== null) {
+        window.clearTimeout(questionTouchTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleSelectionChange = () => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.toString().trim()) {
+        setPendingQuestionHighlights([]);
+        setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
+      }
+    };
+    document.addEventListener('selectionchange', handleSelectionChange);
+    return () => document.removeEventListener('selectionchange', handleSelectionChange);
+  }, []);
+
+  const applyQuestionHighlight = useCallback(() => {
+    let items = pendingQuestionHighlights;
+    if (items.length === 0) {
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
+        items = collectSelectedQuestionItems(sel.getRangeAt(0));
+      }
+    }
+    if (items.length === 0) return;
+
+    setQuestionHighlights((prev) => {
+      const next: Record<string, HighlightRange[]> = { ...prev };
+      items.forEach(({ itemId, start, end }) => {
+        const el = questionSheetRef.current?.querySelector<HTMLElement>(`[data-hl-item-id="${CSS.escape(itemId)}"]`);
+        const maxLen = el?.textContent?.length ?? end;
+        const existing = next[itemId] || [];
+        next[itemId] = mergeRanges([...existing, { start, end }], maxLen);
+      });
+      persistQuestionHighlights(next);
+      return next;
+    });
+
+    window.getSelection()?.removeAllRanges();
+    setPendingQuestionHighlights([]);
     setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
-  };
+  }, [pendingQuestionHighlights, collectSelectedQuestionItems, persistQuestionHighlights]);
 
-  const handleQuestionSheetClick = (e: React.MouseEvent) => {
-    const target = e.target as HTMLElement;
-    const mark = target.closest('.ielts-question-hl') as HTMLElement;
-    if (mark) {
-      const parent = mark.parentNode;
-      while (mark.firstChild) {
-        parent?.insertBefore(mark.firstChild, mark);
-      }
-      parent?.removeChild(mark);
-      parent?.normalize();
+  const handleRemoveQuestionHighlight = useCallback(
+    (itemId: string, index: number) => {
+      setQuestionHighlights((prev) => {
+        const list = prev[itemId];
+        if (!list) return prev;
+        const merged = mergeRanges(list, Number.MAX_SAFE_INTEGER);
+        const filtered = merged.filter((_, i) => i !== index);
+        const next = { ...prev };
+        if (filtered.length > 0) {
+          next[itemId] = filtered;
+        } else {
+          delete next[itemId];
+        }
+        persistQuestionHighlights(next);
+        return next;
+      });
       setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
-    }
-  };
+    },
+    [persistQuestionHighlights]
+  );
+
+  const clearAllQuestionHighlights = useCallback(() => {
+    setQuestionHighlights({});
+    persistQuestionHighlights({});
+    setPendingQuestionHighlights([]);
+    setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
+  }, [persistQuestionHighlights]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h') {
         const sel = window.getSelection();
-        if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
-          const range = sel.getRangeAt(0);
-          if (questionSheetRef.current?.contains(range.commonAncestorContainer)) {
-            e.preventDefault();
-            applyQuestionHighlight();
-          }
+        const hasLiveInSheet =
+          sel &&
+          !sel.isCollapsed &&
+          sel.toString().trim().length > 0 &&
+          sel.rangeCount > 0 &&
+          questionSheetRef.current?.contains(sel.getRangeAt(0).commonAncestorContainer);
+        if (pendingQuestionHighlights.length > 0 || hasLiveInSheet) {
+          e.preventDefault();
+          applyQuestionHighlight();
         }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [pendingQuestionHighlights, applyQuestionHighlight]);
+
+  const totalQuestionHighlights = Object.values(questionHighlights).reduce((sum, list) => sum + list.length, 0);
 
   const getSaveBadgeMeta = () => {
     switch (saveStatus) {
@@ -1148,9 +1419,44 @@ export default function EventExamRoom() {
             </p>
             <p>• Cổng mở đề sẽ mở trong suốt ca thi. Bạn đang nằm trong khung giờ hợp lệ để làm bài.</p>
             <p>• Đồng hồ làm bài <strong>{accessStatus.durationMinutes} phút</strong> của bạn sẽ bắt đầu đếm ngược ngay khi bạn bấm nút dưới đây.</p>
-            <p>• Có thể sử dụng tính năng <strong>Highlight & Bỏ highlight</strong> trực tiếp trên bài đọc bằng chuột hoặc phím tắt <kbd className="bg-white px-1.5 py-0.5 rounded border shadow-sm">Ctrl+H</kbd>.</p>
+            <p>• Có thể sử dụng tính năng <strong>Highlight & Bỏ highlight</strong> trực tiếp trên bài đọc & câu hỏi bằng chuột, chạm hoặc phím tắt <kbd className="bg-white px-1.5 py-0.5 rounded border shadow-sm">Ctrl+H</kbd>.</p>
             <p>• Hệ thống hỗ trợ Auto-save liên tục, không lo mất bài khi mất mạng.</p>
           </div>
+
+          {(accessStatus.skillType === 'LISTENING' || accessStatus.skillType === 'BOTH') && (
+            <div className="p-4 bg-purple-50 border border-purple-200/90 rounded-2xl text-left space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <p className="text-xs font-black text-purple-950 flex items-center gap-1.5">
+                    <span>🎧</span> Kiểm tra loa / tai nghe (Sound Check)
+                  </p>
+                  <p className="text-[11px] text-purple-800/90 mt-0.5">
+                    Hãy bấm phát thử âm thanh chuông 1.2 giây để chắc chắn tai nghe hoặc loa đang hoạt động tốt trước khi vào thi Listening.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={playSoundCheck}
+                  disabled={soundCheckState === 'playing'}
+                  className="min-h-[40px] px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer shrink-0 flex items-center gap-1.5"
+                >
+                  <span>{soundCheckState === 'playing' ? '🔊' : '🔔'}</span>
+                  <span>
+                    {soundCheckState === 'playing'
+                      ? 'Đang phát thử...'
+                      : soundCheckState === 'done'
+                      ? 'Phát lại Sound Check'
+                      : 'Nghe thử âm thanh'}
+                  </span>
+                </button>
+              </div>
+              {soundCheckState === 'done' && (
+                <p className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5">
+                  ✓ Đã phát âm thanh thử! Nếu bạn nghe rõ tiếng chuông, thiết bị của bạn đã sẵn sàng.
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="space-y-2">
             <button
@@ -1286,9 +1592,26 @@ export default function EventExamRoom() {
   const activeSkill = isBoth ? currentStage : examData.skillType;
   const currentSkillQuestions = examData.questions.filter((q) => q.skill === activeSkill);
 
-  // Parse 3 Passages
+  // Parse Passages / Listening Parts
   const parsedPassages: PassageData[] = parsePassageData(examData.passageText);
-  const currentPassage = parsedPassages.find((p) => p.id === activePassageId) || parsedPassages[0];
+  const currentPassage =
+    parsedPassages.find((p) => p.id === activePassageId) ||
+    (activeSkill === 'LISTENING'
+      ? {
+          id: activePassageId,
+          title: `Part ${activePassageId}`,
+          instruction: `Questions ${(activePassageId - 1) * 10 + 1}-${activePassageId * 10}.`,
+          content: '',
+          imageUrl: '',
+        }
+      : parsedPassages[0]);
+
+  const rawAudioUrl = (examData.audioUrl || '').trim();
+  const isExternalNonDriveAudio =
+    (rawAudioUrl.startsWith('http://') || rawAudioUrl.startsWith('https://')) &&
+    !rawAudioUrl.includes('drive.google.com') &&
+    !rawAudioUrl.includes('docs.google.com');
+  const resolvedAudioSrc = resolveExamAudioUrl(examData.audioUrl, getBackendBaseUrl(), audioUseProxyFallback);
 
   // Đếm số câu đã làm trong kỹ năng hiện tại
   let currentSkillAnsweredCount = 0;
@@ -1430,6 +1753,135 @@ export default function EventExamRoom() {
         </div>
       </header>
 
+      {/* THANH PHÁT AUDIO CHUYÊN NGHIỆP TOÀN CHIỀU RỘNG (KHÔNG BỊ ẨN / RESET KHI CHUYỂN TAB MOBILE) */}
+      {activeSkill === 'LISTENING' && (
+        <div className="px-3 md:px-6 py-2 bg-slate-900 bg-gradient-to-r from-purple-950 via-slate-900 to-indigo-950 text-white flex flex-col gap-1.5 shrink-0 border-b border-purple-800 shadow-sm z-20">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="p-1 bg-purple-500/20 text-purple-300 rounded-md text-xs shrink-0">🎧</span>
+              <span className="text-[11px] md:text-xs font-black uppercase tracking-wider text-purple-200 truncate">
+                Official Audio Track
+              </span>
+              <span className="hidden sm:inline text-[10px] font-bold bg-purple-500/30 text-purple-300 px-2 py-0.5 rounded-full border border-purple-400/30">
+                IELTS Listening
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {/* Skip -5s / +5s */}
+              <button
+                type="button"
+                onClick={() => skipAudio(-5)}
+                className="px-2 py-1 bg-white/10 hover:bg-white/20 text-purple-100 rounded-lg text-[10px] font-black transition-colors cursor-pointer"
+                title="Tua lại 5 giây"
+              >
+                ⏪ -5s
+              </button>
+              <button
+                type="button"
+                onClick={() => skipAudio(5)}
+                className="px-2 py-1 bg-white/10 hover:bg-white/20 text-purple-100 rounded-lg text-[10px] font-black transition-colors cursor-pointer"
+                title="Tua tới 5 giây"
+              >
+                +5s ⏩
+              </button>
+
+              {/* Playback Speed Toggle */}
+              <div className="flex items-center bg-slate-800/80 rounded-lg p-0.5 border border-purple-500/30">
+                {[0.75, 1, 1.25].map((rate) => (
+                  <button
+                    key={rate}
+                    type="button"
+                    onClick={() => setPlaybackRate(rate)}
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-black transition-all cursor-pointer ${
+                      playbackRate === rate
+                        ? 'bg-purple-500 text-white shadow-xs'
+                        : 'text-purple-200 hover:bg-white/10'
+                    }`}
+                  >
+                    {rate === 1 ? '1.0x' : `${rate}x`}
+                  </button>
+                ))}
+              </div>
+
+              {isBoth && (
+                <button
+                  type="button"
+                  onClick={handleCompleteListeningAndSwitchToReading}
+                  className="hidden sm:inline-flex px-2.5 py-1 bg-purple-500/30 hover:bg-purple-500/50 text-purple-100 hover:text-white rounded-lg text-[10px] font-bold transition-all border border-purple-400/30 cursor-pointer"
+                >
+                  Sang Reading ➔
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+            <audio
+              ref={audioRef}
+              controls
+              autoPlay
+              playsInline
+              onPlay={() => setAudioPlayBlocked(false)}
+              onLoadedMetadata={() => {
+                if (audioRef.current) {
+                  audioRef.current.playbackRate = playbackRate;
+                }
+              }}
+              onCanPlay={() => setAudioLoadError(false)}
+              onError={() => {
+                if (!audioUseProxyFallback && isExternalNonDriveAudio) {
+                  setAudioUseProxyFallback(true);
+                  setAudioLoadError(false);
+                } else {
+                  setAudioLoadError(true);
+                }
+              }}
+              className="w-full h-9 rounded-lg outline-none"
+              src={resolvedAudioSrc}
+            >
+              Trình duyệt của bạn không hỗ trợ phát âm thanh.
+            </audio>
+          </div>
+
+          {audioPlayBlocked && !audioLoadError && (
+            <button
+              type="button"
+              onClick={() => {
+                if (audioRef.current) {
+                  audioRef.current.playbackRate = playbackRate;
+                  audioRef.current.play().then(() => setAudioPlayBlocked(false)).catch(() => {});
+                }
+              }}
+              className="w-full min-h-[38px] py-1.5 px-3 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-xl text-xs font-black shadow-sm cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <span>▶️ Bấm để phát âm thanh bài Nghe</span>
+            </button>
+          )}
+
+          {audioLoadError && (
+            <div className="flex items-center justify-between gap-2 bg-rose-950/70 border border-rose-500/50 rounded-xl px-3 py-1.5 text-xs">
+              <span className="text-rose-200 font-bold">
+                ⚠️ Không thể tải file âm thanh. Vui lòng kiểm tra mạng hoặc tải lại audio.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setAudioLoadError(false);
+                  if (audioRef.current) {
+                    audioRef.current.load();
+                    audioRef.current.play().catch(() => {});
+                  }
+                }}
+                className="px-3 py-1 bg-rose-500 hover:bg-rose-400 text-white rounded-lg text-[11px] font-black cursor-pointer shrink-0"
+              >
+                🔄 Tải lại Audio
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* SEGMENTED TAB SWITCHER CHO MOBILE & TABLET (< LG) */}
       <div className="lg:hidden flex items-center bg-white border-b border-slate-200 px-2 py-1.5 gap-1.5 shrink-0 z-10 shadow-xs">
         <button
@@ -1512,7 +1964,7 @@ export default function EventExamRoom() {
 
       {/* WORKSPACE 3 CỘT CHUẨN THI MÁY (DESKTOP: 3 PANES; MOBILE: SEGMENTED SWITCHER) */}
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative p-2 md:p-3 gap-2 md:gap-3">
-        {/* CỘT 1 (TRÁI): ĐỀ THI (PDF / BÀI ĐỌC / BÀI NGHE / MAP / DIAGRAM) + AUDIO STICKY NẾU LISTENING */}
+        {/* CỘT 1 (TRÁI): ĐỀ THI (PDF / BÀI ĐỌC / BÀI NGHE / MAP / DIAGRAM) */}
         <div className={`w-full lg:w-[44%] xl:w-[46%] min-h-0 flex flex-col overflow-hidden relative bg-white rounded-2xl md:rounded-3xl border border-slate-200/80 shadow-xs ${
           mobileTab === 'split'
             ? 'flex-[9_9_0%] lg:flex-none lg:h-full flex'
@@ -1520,71 +1972,25 @@ export default function EventExamRoom() {
             ? 'h-full lg:h-full flex'
             : 'hidden lg:flex lg:h-full'
         }`}>
-          {/* THANH PHÁT AUDIO CHUYÊN NGHIỆP STICKY DÀNH CHO LISTENING */}
-          {activeSkill === 'LISTENING' && (
-            <div className="p-3 bg-slate-900 bg-gradient-to-r from-purple-950 via-slate-900 to-indigo-950 text-white flex flex-col gap-2 shrink-0 border-b border-purple-800 shadow-sm z-10">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="p-1 bg-purple-500/20 text-purple-300 rounded-md text-xs">🎧</span>
-                  <span className="text-xs font-black uppercase tracking-wider text-purple-200">
-                    Official Audio Track
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  {isBoth && (
-                    <button
-                      type="button"
-                      onClick={handleCompleteListeningAndSwitchToReading}
-                      className="px-2 py-0.5 bg-purple-500/30 hover:bg-purple-500/50 text-purple-200 hover:text-white rounded-lg text-[10px] font-bold transition-all border border-purple-400/30 cursor-pointer"
-                    >
-                      Sang Reading ➔
-                    </button>
-                  )}
-                  <span className="text-[10px] font-bold bg-purple-500/30 text-purple-300 px-2 py-0.5 rounded-full border border-purple-400/30">
-                    IELTS Listening
-                  </span>
-                </div>
-              </div>
-
-              <audio
-                ref={audioRef}
-                controls
-                autoPlay
-                playsInline
-                onPlay={() => setAudioPlayBlocked(false)}
-                className="w-full h-9 rounded-lg outline-none"
-                src={examData.audioUrl || '/sample-ielts-listening.wav'}
-              >
-                Trình duyệt của bạn không hỗ trợ phát âm thanh.
-              </audio>
-
-              {audioPlayBlocked && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    audioRef.current?.play().then(() => setAudioPlayBlocked(false)).catch(() => {});
-                  }}
-                  className="w-full min-h-[40px] py-2 px-3 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-xl text-xs font-black shadow-sm cursor-pointer flex items-center justify-center gap-1.5"
-                >
-                  <span>▶️ Bấm để phát âm thanh bài Nghe</span>
-                </button>
-              )}
-            </div>
-          )}
-
           {/* THANH HEADER ĐIỀU KHIỂN ĐỀ THI: CHỌN PART / PASSAGE HOẶC CHUYỂN ĐỔI PDF */}
           <div className="p-2.5 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-2 shrink-0 flex-wrap">
             <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs">
-              {(activeSkill === 'LISTENING'
-                ? (parsedPassages.length >= 4 ? [1, 2, 3, 4] : [1, 2, 3])
-                : [1, 2, 3]
-              ).map((num) => (
+              {(activeSkill === 'LISTENING' ? [1, 2, 3, 4] : [1, 2, 3]).map((num) => (
                 <button
                   key={num}
                   type="button"
                   onClick={() => {
                     setActivePassageId(num);
                     setLeftTab('passage');
+                    if (activeSkill === 'LISTENING') {
+                      const firstQ = (num - 1) * 10 + 1;
+                      const targetEl =
+                        document.getElementById(`listening_part_header_${num}`) ||
+                        document.getElementById(`q_box_LISTENING_${firstQ}`);
+                      if (targetEl) {
+                        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }
+                    }
                   }}
                   className={`px-3 py-1 rounded-lg text-xs font-black transition-all cursor-pointer ${
                     activePassageId === num && leftTab === 'passage'
@@ -1683,7 +2089,7 @@ export default function EventExamRoom() {
             : 'hidden lg:flex lg:h-full'
         }`}>
           {/* Header Phiếu câu hỏi */}
-          <div className="px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
+          <div className="px-3 md:px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between gap-2 flex-wrap shrink-0">
             <div className="flex items-center gap-2">
               <span className="text-xs font-black uppercase tracking-wider">
                 {activeSkill === 'LISTENING' ? '🎧 Phiếu Listening' : '📖 Phiếu Reading'}
@@ -1693,7 +2099,29 @@ export default function EventExamRoom() {
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {pendingQuestionHighlights.length > 0 && (
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onTouchStart={(e) => e.preventDefault()}
+                  onClick={applyQuestionHighlight}
+                  className="text-[11px] font-black px-2.5 py-1 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-lg shadow-xs cursor-pointer flex items-center gap-1"
+                  title="Highlight đoạn văn bản đã bôi đen (Ctrl+H)"
+                >
+                  <span>🖍️ Highlight đoạn đã chọn</span>
+                </button>
+              )}
+              {totalQuestionHighlights > 0 && (
+                <button
+                  type="button"
+                  onClick={clearAllQuestionHighlights}
+                  className="text-[10px] font-bold px-2 py-1 bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 border border-rose-400/30 rounded-lg cursor-pointer transition-colors"
+                  title="Xóa tất cả highlight trên phiếu câu hỏi"
+                >
+                  Xóa HL ({totalQuestionHighlights})
+                </button>
+              )}
               <span className="text-[10px] bg-amber-400/20 text-amber-300 border border-amber-400/30 px-2 py-0.5 rounded font-bold hidden xl:inline-flex items-center gap-1">
                 <span>🖍️</span>
                 <span>Ctrl+H</span>
@@ -1733,7 +2161,7 @@ export default function EventExamRoom() {
           <div
             ref={questionSheetRef}
             onMouseUp={handleQuestionMouseUp}
-            onClick={handleQuestionSheetClick}
+            onTouchEnd={handleQuestionTouchEnd}
             className="flex-1 min-h-0 p-3 md:p-4 overflow-y-auto custom-scrollbar space-y-3 bg-slate-50/50 relative select-text"
           >
             {currentSkillQuestions.length === 0 ? (
@@ -1742,12 +2170,36 @@ export default function EventExamRoom() {
               </div>
             ) : (() => {
               const renderedGroupIds = new Set<string>();
+              const renderedParts = new Set<number>();
+              const PART_LABELS: Record<number, string> = {
+                1: 'PART 1 • Câu 1–10',
+                2: 'PART 2 • Câu 11–20',
+                3: 'PART 3 • Câu 21–30',
+                4: 'PART 4 • Câu 31–40',
+              };
+              const renderPartDivider = (partNum: number) => {
+                if (activeSkill !== 'LISTENING' || renderedParts.has(partNum)) return null;
+                renderedParts.add(partNum);
+                return (
+                  <div
+                    id={`listening_part_header_${partNum}`}
+                    className="flex items-center gap-2 pt-1 pb-0.5"
+                  >
+                    <span className="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-900 border border-purple-200 text-[10px] font-black uppercase tracking-wider shrink-0">
+                      {PART_LABELS[partNum]}
+                    </span>
+                    <div className="flex-1 h-px bg-purple-200/70" />
+                  </div>
+                );
+              };
+
               return currentSkillQuestions.map((q) => {
                 const answerKey = `${q.skill}_${q.questionNumber}`;
                 const val = answers[answerKey] !== undefined ? answers[answerKey] : (answers[String(q.questionNumber)] || '');
                 const isActive = activeQuestionNum === q.questionNumber;
                 const isFlagged = !!reviewFlags[answerKey];
                 const parsedQ = parseQuestionData(q.questionText);
+                const partNum = q.questionNumber <= 10 ? 1 : q.questionNumber <= 20 ? 2 : q.questionNumber <= 30 ? 3 : 4;
 
                 // Nhóm nhiều câu hỏi không phân biệt thứ tự (VD: Câu 21-23 chọn 3 trong A-F)
                 if (parsedQ.groupId) {
@@ -1759,6 +2211,7 @@ export default function EventExamRoom() {
                       return null;
                     }
                     renderedGroupIds.add(parsedQ.groupId);
+                    const partDivider = renderPartDivider(partNum);
 
                     const letters = parsedQ.optionLetters && parsedQ.optionLetters.length > 0
                       ? parsedQ.optionLetters
@@ -1792,13 +2245,19 @@ export default function EventExamRoom() {
                       }
                     };
 
+                    const groupPromptId = `group_${parsedQ.groupId}_prompt`;
+                    const groupPromptText =
+                      formatPromptBlanks(parsedQ.prompt) ||
+                      `Câu ${groupQuestions[0].questionNumber}–${groupQuestions[groupQuestions.length - 1].questionNumber}: Chọn ${groupQuestions.length} đáp án đúng`;
+
                     return (
-                      <div
-                        key={`group_${parsedQ.groupId}`}
-                        className={`p-3.5 bg-white rounded-2xl border transition-all space-y-3 ${
-                          isGroupActive ? 'border-purple-500 ring-2 ring-purple-100 shadow-sm' : 'border-purple-200 shadow-2xs'
-                        }`}
-                      >
+                      <React.Fragment key={`group_${parsedQ.groupId}`}>
+                        {partDivider}
+                        <div
+                          className={`p-3.5 bg-white rounded-2xl border transition-all space-y-3 ${
+                            isGroupActive ? 'border-purple-500 ring-2 ring-purple-100 shadow-sm' : 'border-purple-200 shadow-2xs'
+                          }`}
+                        >
                         <div className="flex items-start justify-between gap-2 flex-wrap">
                           <div className="flex items-start gap-2.5">
                             <div className="flex items-center gap-1 shrink-0 mt-0.5 flex-wrap">
@@ -1816,7 +2275,12 @@ export default function EventExamRoom() {
                                 🔀 Chọn {groupQuestions.length} đáp án (Không phân biệt thứ tự)
                               </span>
                               <div className="text-xs md:text-sm font-bold text-slate-900 leading-relaxed whitespace-pre-line">
-                                {formatPromptBlanks(parsedQ.prompt) || `Câu ${groupQuestions[0].questionNumber}–${groupQuestions[groupQuestions.length - 1].questionNumber}: Chọn ${groupQuestions.length} đáp án đúng`}
+                                <HighlightableText
+                                  itemId={groupPromptId}
+                                  text={groupPromptText}
+                                  ranges={questionHighlights[groupPromptId]}
+                                  onRemoveRange={handleRemoveQuestionHighlight}
+                                />
                               </div>
                             </div>
                           </div>
@@ -1845,13 +2309,19 @@ export default function EventExamRoom() {
                         <div className="space-y-1.5">
                           {letters.some((l) => Boolean(parsedQ.options?.[l])) ? (
                             letters.map((optKey) => {
-                              const optText = parsedQ.options?.[optKey] || '';
+                              const optText = parsedQ.options?.[optKey] || `Lựa chọn ${optKey}`;
+                              const optItemId = `group_${parsedQ.groupId}_opt_${optKey}`;
                               const isSelected = selectedLetters.includes(optKey);
                               return (
                                 <label
                                   key={optKey}
-                                  onMouseUp={(e) => e.stopPropagation()}
-                                  className={`relative flex items-start gap-2.5 p-2.5 min-h-[44px] rounded-xl border transition-all cursor-pointer select-none ${
+                                  onClick={(e) => {
+                                    const sel = window.getSelection();
+                                    if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
+                                      e.preventDefault();
+                                    }
+                                  }}
+                                  className={`relative flex items-start gap-2.5 p-2.5 min-h-[44px] rounded-xl border transition-all cursor-pointer ${
                                     isSelected
                                       ? 'bg-purple-50 border-purple-500 shadow-2xs ring-1 ring-purple-400'
                                       : 'bg-white border-slate-200 hover:bg-slate-50 hover:border-slate-300'
@@ -1864,15 +2334,20 @@ export default function EventExamRoom() {
                                     onChange={() => toggleGroupLetter(optKey)}
                                   />
                                   <div
-                                    className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 mt-0.5 text-[10px] font-black transition-all ${
+                                    className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 mt-0.5 text-[10px] font-black transition-all select-none ${
                                       isSelected ? 'border-purple-600 bg-purple-600 text-white' : 'border-slate-300 bg-white'
                                     }`}
                                   >
                                     {isSelected ? '✓' : ''}
                                   </div>
-                                  <div className="flex-1 text-xs text-slate-800 leading-relaxed select-none">
+                                  <div className="flex-1 text-xs text-slate-800 leading-relaxed select-text">
                                     <strong className="mr-1.5 font-bold">{optKey}.</strong>
-                                    <span>{optText || `Lựa chọn ${optKey}`}</span>
+                                    <HighlightableText
+                                      itemId={optItemId}
+                                      text={optText}
+                                      ranges={questionHighlights[optItemId]}
+                                      onRemoveRange={handleRemoveQuestionHighlight}
+                                    />
                                   </div>
                                 </label>
                               );
@@ -1927,20 +2402,26 @@ export default function EventExamRoom() {
                             );
                           })}
                         </div>
-                      </div>
+                        </div>
+                      </React.Fragment>
                     );
                   }
                 }
 
+                const partDivider = renderPartDivider(partNum);
+                const promptItemId = `${answerKey}_prompt`;
+                const promptText = formatPromptBlanks(parsedQ.prompt) || `Câu hỏi số ${q.questionNumber}`;
+
                 return (
-                  <div
-                    key={answerKey}
-                    id={`q_box_${answerKey}`}
-                    onClick={() => setActiveQuestionNum(q.questionNumber)}
-                    className={`p-3.5 bg-white rounded-2xl border transition-all ${
-                      isActive ? 'border-blue-500 ring-2 ring-blue-100 shadow-sm' : 'border-slate-200/90 shadow-2xs'
-                    }`}
-                  >
+                  <React.Fragment key={answerKey}>
+                    {partDivider}
+                    <div
+                      id={`q_box_${answerKey}`}
+                      onClick={() => setActiveQuestionNum(q.questionNumber)}
+                      className={`p-3.5 bg-white rounded-2xl border transition-all ${
+                        isActive ? 'border-blue-500 ring-2 ring-blue-100 shadow-sm' : 'border-slate-200/90 shadow-2xs'
+                      }`}
+                    >
                     {/* Header câu hỏi: Số câu badge tròn + Nội dung + Nút gắn cờ Review */}
                     <div className="flex items-start justify-between gap-2.5">
                       <div className="flex items-start gap-2.5 min-w-0 flex-1">
@@ -1960,7 +2441,12 @@ export default function EventExamRoom() {
                             </span>
                           )}
                           <div className="text-xs md:text-sm font-bold text-slate-900 leading-relaxed whitespace-pre-line">
-                            {formatPromptBlanks(parsedQ.prompt) || `Câu hỏi số ${q.questionNumber}`}
+                            <HighlightableText
+                              itemId={promptItemId}
+                              text={promptText}
+                              ranges={questionHighlights[promptItemId]}
+                              onRemoveRange={handleRemoveQuestionHighlight}
+                            />
                           </div>
                         </div>
                       </div>
@@ -2019,13 +2505,19 @@ export default function EventExamRoom() {
                                 ? Object.keys(parsedQ.options)
                                 : ['A', 'B', 'C', 'D'];
                             return mcKeys.map((optKey) => {
-                              const optText = parsedQ.options?.[optKey] || '';
+                              const optText = parsedQ.options?.[optKey] || `Lựa chọn ${optKey}`;
+                              const optItemId = `${answerKey}_opt_${optKey}`;
                               const isSelected = (val || '').trim().toUpperCase() === optKey.toUpperCase();
                               return (
                                 <label
                                   key={optKey}
-                                  onMouseUp={(e) => e.stopPropagation()}
-                                  className={`relative flex items-start gap-2.5 p-2.5 min-h-[44px] rounded-xl border transition-all cursor-pointer select-none ${
+                                  onClick={(e) => {
+                                    const sel = window.getSelection();
+                                    if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
+                                      e.preventDefault();
+                                    }
+                                  }}
+                                  className={`relative flex items-start gap-2.5 p-2.5 min-h-[44px] rounded-xl border transition-all cursor-pointer ${
                                     isSelected
                                       ? 'bg-blue-50 border-blue-500 shadow-2xs ring-1 ring-blue-400'
                                       : 'bg-white border-slate-200 hover:bg-slate-50 hover:border-slate-300'
@@ -2039,15 +2531,20 @@ export default function EventExamRoom() {
                                     onChange={() => handleAnswerChange(answerKey, optKey)}
                                   />
                                   <div
-                                    className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 text-[9px] font-bold transition-all ${
+                                    className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 text-[9px] font-bold transition-all select-none ${
                                       isSelected ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white'
                                     }`}
                                   >
                                     {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
                                   </div>
-                                  <div className="flex-1 text-xs text-slate-800 leading-relaxed select-none">
+                                  <div className="flex-1 text-xs text-slate-800 leading-relaxed select-text">
                                     <strong className="mr-1.5 font-bold">{optKey}.</strong>
-                                    <span>{optText || `Lựa chọn ${optKey}`}</span>
+                                    <HighlightableText
+                                      itemId={optItemId}
+                                      text={optText}
+                                      ranges={questionHighlights[optItemId]}
+                                      onRemoveRange={handleRemoveQuestionHighlight}
+                                    />
                                   </div>
                                 </label>
                               );
@@ -2140,6 +2637,7 @@ export default function EventExamRoom() {
                       )}
                     </div>
                   </div>
+                  </React.Fragment>
                 );
               });
             })()}

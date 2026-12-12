@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { bookingService, type TestEvent, type EventExamConfig } from '../../services/bookingService';
+import { getBackendBaseUrl } from '../../services/axiosClient';
 import { adminService } from '../../services/adminService';
 import { mockTestService } from '../../services/mockTestService';
 import {
@@ -11,7 +12,8 @@ import {
   parseQuestionData,
   serializeQuestionData,
   normalizeImageUrl,
-  getGoogleDriveFileId
+  getGoogleDriveFileId,
+  resolveExamAudioUrl
 } from '../../types/eventExamTypes';
 
 interface EventExamConfigModalProps {
@@ -71,11 +73,13 @@ export default function EventExamConfigModal({
   const [passages, setPassages] = useState<PassageData[]>(DEFAULT_PASSAGES);
   const [editingPassageTab, setEditingPassageTab] = useState<number>(1);
 
-  // Quản lý Tab kỹ năng khi chọn BOTH
-  const [activeTab, setActiveTab] = useState<'READING' | 'LISTENING'>('READING');
+  // Quản lý Tab kỹ năng khi chọn BOTH (khởi tạo đúng theo skillType của event)
+  const [activeTab, setActiveTab] = useState<'READING' | 'LISTENING'>(
+    event.skillType === 'LISTENING' ? 'LISTENING' : 'READING'
+  );
 
-  // Lọc câu hỏi theo Passage (All, 1-13, 14-26, 27-40)
-  const [questionFilter, setQuestionFilter] = useState<'ALL' | 'P1' | 'P2' | 'P3'>('ALL');
+  // Lọc câu hỏi theo Passage (Reading: P1-P3) hoặc Part (Listening: P1-P4)
+  const [questionFilter, setQuestionFilter] = useState<'ALL' | 'P1' | 'P2' | 'P3' | 'P4'>('ALL');
 
   // Danh sách 40 câu hỏi chi tiết
   const [questions, setQuestions] = useState<Record<string, QuestionConfigItem>>({});
@@ -103,7 +107,15 @@ export default function EventExamConfigModal({
       try {
         const config = await bookingService.getExamConfigAdmin(event.id);
         if (config.examFormat) setExamFormat(config.examFormat);
-        if (config.skillType) setSkillType(config.skillType);
+        if (config.skillType) {
+          setSkillType(config.skillType);
+          if (config.skillType === 'LISTENING') {
+            setActiveTab('LISTENING');
+          } else if (config.skillType === 'READING') {
+            setActiveTab('READING');
+            setQuestionFilter((prev) => (prev === 'P4' ? 'ALL' : prev));
+          }
+        }
         if (config.durationMinutes) setDurationMinutes(config.durationMinutes);
         if (config.pdfUrl) setPdfUrl(config.pdfUrl);
         if (config.audioUrl) setAudioUrl(config.audioUrl);
@@ -151,20 +163,25 @@ export default function EventExamConfigModal({
   }, [event.id]);
 
   const initDefaultQuestions = (skill: string) => {
-    const qMap: Record<string, QuestionConfigItem> = {};
-    const skillsToInit = skill === 'BOTH' ? ['READING', 'LISTENING'] : [skill];
-    skillsToInit.forEach((s) => {
-      for (let i = 1; i <= 40; i++) {
-        qMap[`${s}_${i}`] = {
-          prompt: '',
-          type: 'FILL_IN_BLANK',
-          imageUrl: '',
-          options: { A: '', B: '', C: '', D: '' },
-          answer: ''
-        };
-      }
+    setQuestions((prev) => {
+      const qMap: Record<string, QuestionConfigItem> = { ...prev };
+      const skillsToInit = skill === 'BOTH' ? ['READING', 'LISTENING'] : [skill];
+      skillsToInit.forEach((s) => {
+        for (let i = 1; i <= 40; i++) {
+          const key = `${s}_${i}`;
+          if (!qMap[key]) {
+            qMap[key] = {
+              prompt: '',
+              type: 'FILL_IN_BLANK',
+              imageUrl: '',
+              options: { A: '', B: '', C: '', D: '' },
+              answer: ''
+            };
+          }
+        }
+      });
+      return qMap;
     });
-    setQuestions(qMap);
   };
 
   // Cập nhật thông tin Passage
@@ -539,8 +556,15 @@ export default function EventExamConfigModal({
     }
   };
 
-  // Danh sách các số câu hỏi được lọc theo Passage
+  // Danh sách các số câu hỏi được lọc theo Part (Listening 1-10/11-20/21-30/31-40) hoặc Passage (Reading 1-13/14-26/27-40)
   const filteredQuestionNumbers = Array.from({ length: 40 }, (_, idx) => idx + 1).filter((num) => {
+    if (activeTab === 'LISTENING') {
+      if (questionFilter === 'P1') return num >= 1 && num <= 10;
+      if (questionFilter === 'P2') return num >= 11 && num <= 20;
+      if (questionFilter === 'P3') return num >= 21 && num <= 30;
+      if (questionFilter === 'P4') return num >= 31 && num <= 40;
+      return true;
+    }
     if (questionFilter === 'P1') return num >= 1 && num <= 13;
     if (questionFilter === 'P2') return num >= 14 && num <= 26;
     if (questionFilter === 'P3') return num >= 27 && num <= 40;
@@ -617,8 +641,13 @@ export default function EventExamConfigModal({
                         const val = e.target.value;
                         setSkillType(val);
                         initDefaultQuestions(val);
-                        if (val === 'LISTENING') setActiveTab('LISTENING');
-                        else setActiveTab('READING');
+                        if (val === 'LISTENING') {
+                          setActiveTab('LISTENING');
+                        } else {
+                          setActiveTab('READING');
+                          if (questionFilter === 'P4') setQuestionFilter('ALL');
+                          if (val === 'READING' && editingPassageTab === 4) setEditingPassageTab(1);
+                        }
                       }}
                       className="w-full p-2.5 bg-white border border-slate-300 rounded-xl outline-none focus:border-blue-600 text-blue-700 font-black"
                     >
@@ -680,9 +709,16 @@ export default function EventExamConfigModal({
 
                   {(skillType === 'LISTENING' || skillType === 'BOTH') && (
                     <div>
-                      <label className="block mb-1 text-xs font-bold text-emerald-800">
-                        🎧 Link File Audio (.mp3) phần Listening:
-                      </label>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <label className="block text-xs font-bold text-emerald-800">
+                          🎧 Link File Audio (.mp3) phần Listening:
+                        </label>
+                        {(audioUrl.includes('drive.google.com') || audioUrl.includes('docs.google.com')) && (
+                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                            🛡️ Google Drive Audio Proxy
+                          </span>
+                        )}
+                      </div>
                       <input
                         type="text"
                         placeholder="https://res.cloudinary.com/.../audio.mp3 hoặc link Google Drive"
@@ -691,6 +727,18 @@ export default function EventExamConfigModal({
                         className="w-full p-2.5 bg-white border border-emerald-300 text-emerald-800 rounded-xl text-xs font-medium outline-none focus:border-emerald-600"
                       />
                       <p className="text-[10px] text-slate-400 mt-1">Trình phát audio sẽ tự động phát trực tiếp trong phòng thi của học viên.</p>
+                      {audioUrl.trim() && (
+                        <div className="mt-2 p-2 bg-white rounded-xl border border-emerald-200 space-y-1">
+                          <span className="text-[10px] font-bold text-emerald-700 block">🔊 Nghe thử Audio trước khi lưu:</span>
+                          <audio
+                            key={audioUrl}
+                            controls
+                            preload="metadata"
+                            src={resolveExamAudioUrl(audioUrl, getBackendBaseUrl())}
+                            className="w-full h-9 rounded-lg outline-none"
+                          />
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -851,7 +899,10 @@ export default function EventExamConfigModal({
                       <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200">
                         <button
                           type="button"
-                          onClick={() => setActiveTab('READING')}
+                          onClick={() => {
+                            setActiveTab('READING');
+                            if (questionFilter === 'P4') setQuestionFilter('ALL');
+                          }}
                           className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                             activeTab === 'READING' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'
                           }`}
@@ -890,15 +941,24 @@ export default function EventExamConfigModal({
                   </div>
                 </div>
 
-                {/* Sub-tabs phân nhóm 40 câu hỏi theo Passage để soạn dễ dàng */}
-                <div className="flex items-center gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 w-fit">
+                {/* Sub-tabs phân nhóm 40 câu hỏi theo Part (Listening) hoặc Passage (Reading) để soạn dễ dàng */}
+                <div className="flex items-center gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 w-fit flex-wrap">
                   <span className="text-[11px] font-bold text-slate-500 px-2">Xem câu:</span>
-                  {[
-                    { key: 'ALL', label: 'Tất cả 40 câu' },
-                    { key: 'P1', label: 'Passage 1 (Câu 1-13)' },
-                    { key: 'P2', label: 'Passage 2 (Câu 14-26)' },
-                    { key: 'P3', label: 'Passage 3 (Câu 27-40)' }
-                  ].map((tab) => (
+                  {(activeTab === 'LISTENING'
+                    ? [
+                        { key: 'ALL', label: 'Tất cả 40 câu' },
+                        { key: 'P1', label: 'Part 1 (Câu 1-10)' },
+                        { key: 'P2', label: 'Part 2 (Câu 11-20)' },
+                        { key: 'P3', label: 'Part 3 (Câu 21-30)' },
+                        { key: 'P4', label: 'Part 4 (Câu 31-40)' }
+                      ]
+                    : [
+                        { key: 'ALL', label: 'Tất cả 40 câu' },
+                        { key: 'P1', label: 'Passage 1 (Câu 1-13)' },
+                        { key: 'P2', label: 'Passage 2 (Câu 14-26)' },
+                        { key: 'P3', label: 'Passage 3 (Câu 27-40)' }
+                      ]
+                  ).map((tab) => (
                     <button
                       key={tab.key}
                       type="button"

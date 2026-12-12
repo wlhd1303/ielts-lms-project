@@ -190,4 +190,50 @@ public class IeltsAnswerGraderTest {
         assertTrue(resPartial.get("READING_12"));
         assertFalse(resPartial.get("READING_13"));
     }
+
+    @Test
+    @DisplayName("7. Chuẩn hóa đáp án Listening: giờ (9.30/9:30/am), số điện thoại, tiền tệ (£/$/€), ngày thứ tự (14th October)")
+    void testListeningSpecificFormats() {
+        // 1. Time equivalence & non-time price protection
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("9.30", "9:30"));
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("9:30", "9.30"));
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("10.15am", "10:15 am"));
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("9.30 a.m.", "9:30am"));
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("9.30a.m.", "9:30 am"));
+        assertFalse(IeltsAnswerGrader.isAnswerCorrect("9.30 am", "9:30 pm"));
+        assertFalse(IeltsAnswerGrader.isAnswerCorrect("9.30", "9:30 am"));
+        assertFalse(IeltsAnswerGrader.isAnswerCorrect("$12.50", "12:50"));
+
+        // 2. Phone / reference number spacing
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("0778 962 453", "0778962453"));
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("0778-962-453", "0778 962 453"));
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("0778962453", "0778-962-453"));
+        assertFalse(IeltsAnswerGrader.isAnswerCorrect("0778 962 454", "0778962453"));
+        assertFalse(IeltsAnswerGrader.isAnswerCorrect("1-2", "12"));
+        assertFalse(IeltsAnswerGrader.isAnswerCorrect("10 - 20", "1020"));
+
+        // 3. Currency symbols, words & bare numbers + cross-currency rejection
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("£25", "25 pounds"));
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("£25.", "25 pounds"));
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("25", "£25"));
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("£25", "25"));
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("£25.00", "25 pounds"));
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("$50", "50 dollars"));
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("50", "$50"));
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("€30", "30 euros"));
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("30", "€30"));
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("$12.50", "12.5"));
+        assertFalse(IeltsAnswerGrader.isAnswerCorrect("$25", "£25"));
+        assertFalse(IeltsAnswerGrader.isAnswerCorrect("25 dollars", "£25"));
+        assertFalse(IeltsAnswerGrader.isAnswerCorrect("$25 per person", "£25 per person"));
+        assertFalse(IeltsAnswerGrader.isAnswerCorrect("£25.", "$25"));
+        assertFalse(IeltsAnswerGrader.isAnswerCorrect("€30", "$30"));
+
+        // 4. Ordinal suffixes on dates
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("14th October", "14 October"));
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("October 14th", "October 14"));
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("1st May", "1 May"));
+        assertTrue(IeltsAnswerGrader.isAnswerCorrect("22nd Sept", "22 Sept"));
+        assertFalse(IeltsAnswerGrader.isAnswerCorrect("1st floor", "1 floor"));
+    }
 }

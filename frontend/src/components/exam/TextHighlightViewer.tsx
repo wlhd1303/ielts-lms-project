@@ -1,10 +1,11 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { normalizeImageUrl, getGoogleDriveFileId } from '../../types/eventExamTypes';
-
-interface HighlightRange {
-  start: number;
-  end: number;
-}
+import {
+  type HighlightRange,
+  mergeRanges,
+  subtractRange,
+  getSelectionOffsets,
+} from './HighlightableText';
 
 interface TextHighlightViewerProps {
   content: string;
@@ -13,74 +14,6 @@ interface TextHighlightViewerProps {
   imageUrl?: string;
   storageKey?: string;
   onImageClick?: (url: string) => void;
-}
-
-// Gộp các khoảng highlight trùng hoặc liền kề nhau để không bao giờ tạo thẻ <mark> lồng/vụn
-function mergeRanges(ranges: HighlightRange[], maxLen: number): HighlightRange[] {
-  const valid = ranges
-    .map((r) => ({
-      start: Math.max(0, Math.min(maxLen, r.start)),
-      end: Math.max(0, Math.min(maxLen, r.end)),
-    }))
-    .filter((r) => r.end > r.start)
-    .sort((a, b) => a.start - b.start || a.end - b.end);
-
-  if (valid.length === 0) return [];
-
-  const merged: HighlightRange[] = [valid[0]];
-  for (let i = 1; i < valid.length; i++) {
-    const prev = merged[merged.length - 1];
-    const curr = valid[i];
-    if (curr.start <= prev.end) {
-      prev.end = Math.max(prev.end, curr.end);
-    } else {
-      merged.push({ ...curr });
-    }
-  }
-  return merged;
-}
-
-// Xóa/cắt bỏ một khoảng highlight khỏi danh sách hiện có
-function subtractRange(ranges: HighlightRange[], cut: HighlightRange): HighlightRange[] {
-  const result: HighlightRange[] = [];
-  for (const r of ranges) {
-    if (r.end <= cut.start || r.start >= cut.end) {
-      result.push(r);
-    } else {
-      if (r.start < cut.start) {
-        result.push({ start: r.start, end: cut.start });
-      }
-      if (r.end > cut.end) {
-        result.push({ start: cut.end, end: r.end });
-      }
-    }
-  }
-  return result;
-}
-
-// Đọc vị trí ký tự [start, end] của Selection Range so với container text gốc
-function getSelectionOffsets(range: Range, root: HTMLElement, textLen: number): HighlightRange | null {
-  if (!range || range.collapsed) return null;
-  if (!range.intersectsNode(root)) return null;
-
-  const preRange = document.createRange();
-  preRange.selectNodeContents(root);
-  if (root.contains(range.startContainer)) {
-    preRange.setEnd(range.startContainer, range.startOffset);
-  } else {
-    preRange.setEnd(root, 0);
-  }
-  const start = preRange.toString().length;
-
-  const endRange = document.createRange();
-  endRange.selectNodeContents(root);
-  if (root.contains(range.endContainer)) {
-    endRange.setEnd(range.endContainer, range.endOffset);
-  }
-  const end = Math.min(textLen, endRange.toString().length);
-
-  if (end <= start) return null;
-  return { start, end };
 }
 
 function loadSavedRanges(storageKey: string | undefined, maxLen: number): HighlightRange[] {

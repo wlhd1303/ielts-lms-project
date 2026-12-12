@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ielts.lms.booking.entity.TestEventQuestion;
 
+import java.math.BigDecimal;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -24,6 +25,15 @@ public final class IeltsAnswerGrader {
     private static final Pattern THOUSAND_COMMA_PATTERN = Pattern.compile("(?<=\\d),(?=\\d{3}(?!\\d))");
     private static final Pattern INTERNAL_HYPHEN_PATTERN = Pattern.compile("(?<=[a-z0-9])-(?=[a-z0-9])");
     private static final Pattern SHORT_OPTION_CODE_PATTERN = Pattern.compile("^[a-zA-Z]{1,3}|^[ivxIVX]{1,5}$");
+    private static final Pattern TIME_PATTERN = Pattern.compile("^(\\d{1,2})[.:](\\d{2})(?:\\s+(am|pm))?$");
+    private static final Pattern DIGIT_SPACING_PATTERN = Pattern.compile("^[0-9][0-9\\s-]+$");
+    private static final Pattern MONTH_NAME_PATTERN = Pattern.compile("\\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\\b");
+    private static final Pattern DAY_ORDINAL_PATTERN = Pattern.compile("\\b(\\d{1,2})(?:st|nd|rd|th)\\b");
+    private static final Pattern EXPLICIT_CURRENCY_MARKER_PATTERN = Pattern.compile("[£$€]|\\b(?:pounds?|gbp|dollars?|usd|euros?|eur)\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern BARE_NUMBER_PATTERN = Pattern.compile("^\\d+(?:\\.\\d+)?$");
+    private static final Pattern CURRENCY_PREFIX_PATTERN = Pattern.compile("^(£|\\$|€|gbp|usd|eur)\\s*(\\d+(?:\\.\\d+)?)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern CURRENCY_SUFFIX_PATTERN = Pattern.compile("^(\\d+(?:\\.\\d+)?)\\s*(£|\\$|€|pounds?|gbp|dollars?|usd|euros?|eur)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern CURRENCY_BOTH_PATTERN = Pattern.compile("^(£|\\$|€)\\s*(\\d+(?:\\.\\d+)?)\\s*(pounds?|gbp|dollars?|usd|euros?|eur)$", Pattern.CASE_INSENSITIVE);
 
     private IeltsAnswerGrader() {
     }
@@ -238,6 +248,9 @@ public final class IeltsAnswerGrader {
         if (cleanStudent.isEmpty()) {
             return false;
         }
+        Set<String> studentExplicitCurrencies = extractExplicitCurrencyTags(studentAns);
+        boolean studentHasExplicitCurrency = !studentExplicitCurrencies.isEmpty();
+        CurrencyAmount studentCurrency = parseCurrencyAmount(studentAns);
 
         List<String> keyVariants = expandOptionalBrackets(candidateKey);
         for (String rawVariant : keyVariants) {
@@ -246,7 +259,24 @@ public final class IeltsAnswerGrader {
                 continue;
             }
 
-            if (equalsNormalized(cleanStudent, cleanKey)) {
+            Set<String> keyExplicitCurrencies = extractExplicitCurrencyTags(rawVariant);
+            boolean keyHasExplicitCurrency = !keyExplicitCurrencies.isEmpty();
+            if (studentHasExplicitCurrency && keyHasExplicitCurrency && !studentExplicitCurrencies.equals(keyExplicitCurrencies)) {
+                continue;
+            }
+
+            CurrencyAmount keyCurrency = parseCurrencyAmount(rawVariant);
+            if (studentCurrency != null && keyCurrency != null) {
+                if (studentCurrency.matches(keyCurrency)) {
+                    return true;
+                }
+                if (studentHasExplicitCurrency || keyHasExplicitCurrency) {
+                    continue;
+                }
+            }
+
+            boolean allowTimeMatch = !(studentHasExplicitCurrency || keyHasExplicitCurrency);
+            if (equalsNormalized(cleanStudent, cleanKey, allowTimeMatch)) {
                 return true;
             }
 
@@ -282,13 +312,143 @@ public final class IeltsAnswerGrader {
     }
 
     private static boolean equalsNormalized(String a, String b) {
+        return equalsNormalized(a, b, true);
+    }
+
+    private static boolean equalsNormalized(String a, String b, boolean allowTimeEquivalence) {
         if (a.equalsIgnoreCase(b)) {
             return true;
+        }
+        // Số điện thoại / mã tham chiếu có thể viết liền, cách hoặc nối gạch ngang (tối thiểu 5 chữ số để tránh "1-2" == "12")
+        if (DIGIT_SPACING_PATTERN.matcher(a).matches() && DIGIT_SPACING_PATTERN.matcher(b).matches()) {
+            String digitsA = a.replaceAll("[\\s-]+", "");
+            String digitsB = b.replaceAll("[\\s-]+", "");
+            if (digitsA.length() >= 5 && digitsA.equals(digitsB)) {
+                return true;
+            }
+        }
+        // Chuẩn hóa giờ dạng 9.30 == 9:30, 10.15 am == 10:15 am (không áp dụng cho giá tiền như $12.50)
+        if (allowTimeEquivalence) {
+            Matcher ma = TIME_PATTERN.matcher(a);
+            Matcher mb = TIME_PATTERN.matcher(b);
+            if (ma.matches() && mb.matches()) {
+                int hourA = Integer.parseInt(ma.group(1));
+                int minA = Integer.parseInt(ma.group(2));
+                int hourB = Integer.parseInt(mb.group(1));
+                int minB = Integer.parseInt(mb.group(2));
+                if (hourA <= 23 && minA <= 59 && hourB <= 23 && minB <= 59
+                        && hourA == hourB && minA == minB
+                        && Objects.equals(ma.group(3), mb.group(3))) {
+                    return true;
+                }
+            }
         }
         // Chấp nhận gạch nối và dấu cách tương đương (well-known == well known, twenty-five == twenty five)
         String aNoHyphen = INTERNAL_HYPHEN_PATTERN.matcher(a).replaceAll(" ").replaceAll("\\s+", " ");
         String bNoHyphen = INTERNAL_HYPHEN_PATTERN.matcher(b).replaceAll(" ").replaceAll("\\s+", " ");
         return aNoHyphen.equalsIgnoreCase(bNoHyphen);
+    }
+
+    private static Set<String> extractExplicitCurrencyTags(String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return Collections.emptySet();
+        }
+        Matcher m = EXPLICIT_CURRENCY_MARKER_PATTERN.matcher(raw);
+        Set<String> tags = new HashSet<>();
+        while (m.find()) {
+            String tag = toCurrencyTag(m.group());
+            if (tag != null) {
+                tags.add(tag);
+            }
+        }
+        return tags;
+    }
+
+    private static CurrencyAmount parseCurrencyAmount(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String s = raw.replace('\u00A0', ' ').trim().toLowerCase(Locale.ROOT);
+        if (s.isEmpty()) {
+            return null;
+        }
+        s = THOUSAND_COMMA_PATTERN.matcher(s).replaceAll("");
+        s = s.replaceAll("[.,!?;:]+$", "").trim();
+        s = s.replaceAll("\\s+", " ").trim();
+
+        if (BARE_NUMBER_PATTERN.matcher(s).matches()) {
+            return new CurrencyAmount("NONE", normalizeNumberString(s));
+        }
+
+        Matcher prefix = CURRENCY_PREFIX_PATTERN.matcher(s);
+        if (prefix.matches()) {
+            String tag = toCurrencyTag(prefix.group(1));
+            if (tag != null) {
+                return new CurrencyAmount(tag, normalizeNumberString(prefix.group(2)));
+            }
+        }
+
+        Matcher suffix = CURRENCY_SUFFIX_PATTERN.matcher(s);
+        if (suffix.matches()) {
+            String tag = toCurrencyTag(suffix.group(2));
+            if (tag != null) {
+                return new CurrencyAmount(tag, normalizeNumberString(suffix.group(1)));
+            }
+        }
+
+        Matcher both = CURRENCY_BOTH_PATTERN.matcher(s);
+        if (both.matches()) {
+            String tag1 = toCurrencyTag(both.group(1));
+            String tag2 = toCurrencyTag(both.group(3));
+            if (tag1 != null && tag1.equals(tag2)) {
+                return new CurrencyAmount(tag1, normalizeNumberString(both.group(2)));
+            }
+        }
+
+        return null;
+    }
+
+    private static String toCurrencyTag(String token) {
+        if (token == null) return null;
+        String t = token.trim().toLowerCase(Locale.ROOT);
+        if ("£".equals(t) || "pound".equals(t) || "pounds".equals(t) || "gbp".equals(t)) {
+            return "GBP";
+        }
+        if ("$".equals(t) || "dollar".equals(t) || "dollars".equals(t) || "usd".equals(t)) {
+            return "USD";
+        }
+        if ("€".equals(t) || "euro".equals(t) || "euros".equals(t) || "eur".equals(t)) {
+            return "EUR";
+        }
+        return null;
+    }
+
+    private static String normalizeNumberString(String numStr) {
+        if (numStr == null) return "";
+        if (!numStr.contains(".")) {
+            return numStr;
+        }
+        BigDecimal bd = new BigDecimal(numStr);
+        return bd.compareTo(BigDecimal.ZERO) == 0 ? "0" : bd.stripTrailingZeros().toPlainString();
+    }
+
+    private static final class CurrencyAmount {
+        final String currency;
+        final String normalizedNumber;
+
+        CurrencyAmount(String currency, String normalizedNumber) {
+            this.currency = currency;
+            this.normalizedNumber = normalizedNumber;
+        }
+
+        boolean matches(CurrencyAmount other) {
+            if (!Objects.equals(this.normalizedNumber, other.normalizedNumber)) {
+                return false;
+            }
+            return "NONE".equals(this.currency)
+                    || "NONE".equals(other.currency)
+                    || Objects.equals(this.currency, other.currency);
+        }
     }
 
     private static boolean matchesIeltsBooleanOrNg(String cleanStudent, String cleanKey, String questionType) {
@@ -345,13 +505,19 @@ public final class IeltsAnswerGrader {
         s = s.replace("%", " percent");
         s = s.replaceAll("\\bper\\s+cent\\b", "percent");
 
-        // Chuẩn hóa giờ viết tắt: a.m. -> am, p.m. -> pm
-        s = s.replaceAll("\\ba\\.m\\.?", "am");
-        s = s.replaceAll("\\bp\\.m\\.?", "pm");
+        // Chuẩn hóa giờ viết tắt: a.m. -> am, p.m. -> pm (kể cả viết liền như 9.30a.m.) và tách khoảng trắng trước am/pm
+        s = s.replaceAll("(?<=\\d|\\s|^)a\\.m\\.?(?=$|[^a-z0-9])", "am");
+        s = s.replaceAll("(?<=\\d|\\s|^)p\\.m\\.?(?=$|[^a-z0-9])", "pm");
+        s = s.replaceAll("(?<=\\d)(am|pm)\\b", " $1");
 
         // Khử dấu câu thừa ở đầu và cuối (giữ chữ và số)
         s = s.replaceAll("^[^a-z0-9]+|[^a-z0-9]+$", "");
         s = s.replaceAll("\\s+", " ").trim();
+
+        // Chuẩn hóa hậu tố thứ tự ngày tháng (14th October == 14 October, October 14th == October 14)
+        if (MONTH_NAME_PATTERN.matcher(s).find()) {
+            s = DAY_ORDINAL_PATTERN.matcher(s).replaceAll("$1");
+        }
         return s;
     }
 
