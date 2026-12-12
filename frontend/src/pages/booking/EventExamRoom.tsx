@@ -24,7 +24,12 @@ import HighlightableText, {
 import TextHighlightViewer from '../../components/exam/TextHighlightViewer';
 import InteractivePdfViewer from '../../components/InteractivePdfViewer';
 import EventLeaderboardModal from '../../components/booking/EventLeaderboardModal';
-import { exportAnswerSheetPdf, exportAnswerSheetCsv } from '../../utils/answerSheetExport';
+import {
+  downloadCombinedAnswerSheetPdf,
+  downloadExamPaperPdfFile,
+  exportAnswerSheetCsv,
+  extractPdfDownloadError
+} from '../../utils/answerSheetExport';
 
 export default function EventExamRoom() {
   const { shiftId } = useParams();
@@ -67,6 +72,7 @@ export default function EventExamRoom() {
   const [resultRecord, setResultRecord] = useState<ExamSubmissionResult | null>(null);
   const [showReview, setShowReview] = useState(false);
   const [showLeaderboardModal, setShowLeaderboardModal] = useState(false);
+  const [downloadingPdfType, setDownloadingPdfType] = useState<'answer' | 'exam' | null>(null);
 
   // 2-tier Auto-Save & Wall-Clock Deadline Refs/State
   const answersRef = useRef<Record<string, string>>({});
@@ -1122,6 +1128,32 @@ export default function EventExamRoom() {
       </div>
     ) : null;
 
+  const handleDownloadExamPaperPdf = async () => {
+    if (!resultRecord || downloadingPdfType) return;
+    try {
+      setDownloadingPdfType('exam');
+      await downloadExamPaperPdfFile(resultRecord);
+    } catch (err: any) {
+      const msg = await extractPdfDownloadError(err, 'Không thể tải file PDF đề thi lúc này.');
+      setNoticeMsg(msg);
+    } finally {
+      setDownloadingPdfType(null);
+    }
+  };
+
+  const handleDownloadAnswerSheetPdf = async () => {
+    if (!resultRecord || downloadingPdfType) return;
+    try {
+      setDownloadingPdfType('answer');
+      await downloadCombinedAnswerSheetPdf(resultRecord);
+    } catch (err: any) {
+      const msg = await extractPdfDownloadError(err, 'Không thể tải file PDF phiếu đáp án lúc này.');
+      setNoticeMsg(msg);
+    } finally {
+      setDownloadingPdfType(null);
+    }
+  };
+
   // --- RENDER 1: LOADING HOẶC LỖI ---
   if (loading && !examData) {
     return (
@@ -1206,68 +1238,94 @@ export default function EventExamRoom() {
               </div>
             )}
 
-            {resultRecord.allowReview && resultRecord.reviewDetails && resultRecord.reviewDetails.length > 0 && (
+            {resultRecord.allowReview && (
               <div className="space-y-3 pt-2">
-                <div className="flex flex-wrap items-center gap-2">
+                <div
+                  className={`grid grid-cols-1 ${
+                    resultRecord.reviewDetails && resultRecord.reviewDetails.length > 0
+                      ? 'sm:grid-cols-3'
+                      : ''
+                  } gap-2`}
+                >
                   <button
                     type="button"
-                    onClick={() => exportAnswerSheetPdf(resultRecord)}
-                    className="flex-1 min-w-[170px] py-2.5 px-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
-                    title="In hoặc lưu phiếu đối chiếu ra PDF chuẩn in A4"
+                    disabled={downloadingPdfType !== null}
+                    onClick={handleDownloadExamPaperPdf}
+                    className="py-2.5 px-4 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-300 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs disabled:opacity-60"
+                    title="Tải file PDF đề thi (không bao gồm đáp án)"
                   >
-                    <span>📄</span> Tải Phiếu Đáp Án (PDF)
+                    <span>📘</span>
+                    <span>{downloadingPdfType === 'exam' ? 'Đang tải Đề Thi...' : 'Tải Đề Thi (PDF)'}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => exportAnswerSheetCsv(resultRecord)}
-                    className="flex-1 min-w-[170px] py-2.5 px-4 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-300 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
-                    title="Tải bảng đối chiếu ra file CSV mở bằng Excel"
-                  >
-                    <span>📊</span> Tải File Excel (CSV)
-                  </button>
+                  {resultRecord.reviewDetails && resultRecord.reviewDetails.length > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={downloadingPdfType !== null}
+                        onClick={handleDownloadAnswerSheetPdf}
+                        className="py-2.5 px-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs disabled:opacity-60"
+                        title="Tải file PDF phiếu đáp án và bài làm của bạn"
+                      >
+                        <span>📄</span>
+                        <span>{downloadingPdfType === 'answer' ? 'Đang tạo PDF...' : 'Tải Đáp Án & Bài Làm (PDF)'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => exportAnswerSheetCsv(resultRecord)}
+                        className="py-2.5 px-4 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-300 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                        title="Tải bảng đối chiếu ra file CSV mở bằng Excel"
+                      >
+                        <span>📊</span> Tải File Excel (CSV)
+                      </button>
+                    </>
+                  )}
                 </div>
 
-                <button
-                  onClick={() => setShowReview(!showReview)}
-                  className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <span>{showReview ? '▲ Thu gọn bảng xem lại đáp án' : '▼ Xem chi tiết đáp án & câu trả lời của bạn'}</span>
-                </button>
+                {resultRecord.reviewDetails && resultRecord.reviewDetails.length > 0 && (
+                  <>
+                    <button
+                      onClick={() => setShowReview(!showReview)}
+                      className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <span>{showReview ? '▲ Thu gọn bảng xem lại đáp án' : '▼ Xem chi tiết đáp án & câu trả lời của bạn'}</span>
+                    </button>
 
-                {showReview && (
-                  <div className="border border-slate-200 rounded-2xl overflow-hidden max-h-96 overflow-y-auto custom-scrollbar">
-                    <table className="w-full text-xs text-left">
-                      <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 sticky top-0">
-                        <tr>
-                          <th className="p-3">Câu</th>
-                          <th className="p-3">Kỹ năng</th>
-                          <th className="p-3">Câu trả lời của bạn</th>
-                          <th className="p-3">Đáp án chuẩn</th>
-                          <th className="p-3 text-center">Kết quả</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {resultRecord.reviewDetails.map((item, idx) => {
-                          const isCorrect = Boolean(item.isCorrect ?? (item as any).correct);
-                          return (
-                          <tr key={idx} className={isCorrect ? 'bg-emerald-50/30' : 'bg-rose-50/30'}>
-                            <td className="p-3 font-bold">{item.questionNumber}</td>
-                            <td className="p-3 text-slate-500 font-medium">{item.skill}</td>
-                            <td className="p-3 font-semibold text-slate-800">{item.studentAnswer || '(Để trống)'}</td>
-                            <td className="p-3 font-bold text-emerald-700">{item.correctAnswer}</td>
-                            <td className="p-3 text-center">
-                              {isCorrect ? (
-                                <span className="text-emerald-600 font-bold">✓ Đúng</span>
-                              ) : (
-                                <span className="text-rose-500 font-bold">✗ Sai</span>
-                              )}
-                            </td>
-                          </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                    {showReview && (
+                      <div className="border border-slate-200 rounded-2xl overflow-hidden max-h-96 overflow-y-auto custom-scrollbar">
+                        <table className="w-full text-xs text-left">
+                          <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 sticky top-0">
+                            <tr>
+                              <th className="p-3">Câu</th>
+                              <th className="p-3">Kỹ năng</th>
+                              <th className="p-3">Câu trả lời của bạn</th>
+                              <th className="p-3">Đáp án chuẩn</th>
+                              <th className="p-3 text-center">Kết quả</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {resultRecord.reviewDetails.map((item, idx) => {
+                              const isCorrect = Boolean(item.isCorrect ?? (item as any).correct);
+                              return (
+                              <tr key={idx} className={isCorrect ? 'bg-emerald-50/30' : 'bg-rose-50/30'}>
+                                <td className="p-3 font-bold">{item.questionNumber}</td>
+                                <td className="p-3 text-slate-500 font-medium">{item.skill}</td>
+                                <td className="p-3 font-semibold text-slate-800">{item.studentAnswer || '(Để trống)'}</td>
+                                <td className="p-3 font-bold text-emerald-700">{item.correctAnswer}</td>
+                                <td className="p-3 text-center">
+                                  {isCorrect ? (
+                                    <span className="text-emerald-600 font-bold">✓ Đúng</span>
+                                  ) : (
+                                    <span className="text-rose-500 font-bold">✗ Sai</span>
+                                  )}
+                                </td>
+                              </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )}

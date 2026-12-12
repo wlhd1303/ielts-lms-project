@@ -427,7 +427,7 @@ public class TestEventExamService {
         );
     }
 
-    private boolean isWithinAutoFinalizeGraceWindow(TestEventRegistration reg, TestEvent event, LocalDateTime now) {
+    public boolean isWithinAutoFinalizeGraceWindow(TestEventRegistration reg, TestEvent event, LocalDateTime now) {
         if (!Boolean.TRUE.equals(reg.getAutoFinalized()) || reg.getExamStartedAt() == null) {
             return false;
         }
@@ -628,6 +628,7 @@ public class TestEventExamService {
                 .submittedAt(submitTime)
                 .feedback(registration.getFeedback())
                 .allowReview(allowReview)
+                .pdfUrl(allowReview ? event.getPdfUrl() : null)
                 .reviewDetails(allowReview ? reviewList : null)
                 .build();
     }
@@ -774,6 +775,7 @@ public class TestEventExamService {
                 .submittedAt(reg.getExamSubmittedAt() != null ? reg.getExamSubmittedAt().toLocalDateTime() : null)
                 .feedback(reg.getFeedback())
                 .allowReview(isAdmin ? event.getAllowReview() : effectiveAllowReview)
+                .pdfUrl((isAdmin || effectiveAllowReview) ? event.getPdfUrl() : null)
                 .reviewDetails(reviewList)
                 .build();
     }

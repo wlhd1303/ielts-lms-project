@@ -203,6 +203,7 @@ export interface ExamSubmissionResult {
   submittedAt?: string;
   feedback?: string;
   allowReview?: boolean;
+  pdfUrl?: string;
   reviewDetails?: QuestionReviewDetail[];
 }
 
@@ -464,6 +465,28 @@ export const bookingService = {
   getMyExamResult: async (regId: number): Promise<ExamSubmissionResult> => {
     const res: any = await axiosClient.get(`/api/booking/events/registrations/${regId}/my-result`);
     return res.data || res;
+  },
+
+  downloadAnswerSheetPdf: async (regId: number): Promise<Blob> => {
+    const res: any = await axiosClient.get(`/api/booking/events/registrations/${regId}/export-answer-pdf`, {
+      responseType: 'blob'
+    });
+    const blob = res?.data instanceof Blob ? res.data : res;
+    if (!(blob instanceof Blob)) {
+      throw new Error('Phản hồi PDF phiếu đáp án không hợp lệ.');
+    }
+    return blob;
+  },
+
+  downloadExamPaperPdf: async (regId: number): Promise<Blob> => {
+    const res: any = await axiosClient.get(`/api/booking/events/registrations/${regId}/export-exam-pdf`, {
+      responseType: 'blob'
+    });
+    const blob = res?.data instanceof Blob ? res.data : res;
+    if (!(blob instanceof Blob)) {
+      throw new Error('Phản hồi PDF đề thi không hợp lệ.');
+    }
+    return blob;
   },
 
   // --- ONLINE EXAM APIs (ADMIN) ---

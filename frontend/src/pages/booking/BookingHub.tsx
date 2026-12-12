@@ -9,7 +9,12 @@ import {
 } from '../../services/bookingService';
 import { authService } from '../../services/authService';
 import EventLeaderboardModal from '../../components/booking/EventLeaderboardModal';
-import { exportAnswerSheetPdf, exportAnswerSheetCsv } from '../../utils/answerSheetExport';
+import {
+  downloadCombinedAnswerSheetPdf,
+  downloadExamPaperPdfFile,
+  exportAnswerSheetCsv,
+  extractPdfDownloadError
+} from '../../utils/answerSheetExport';
 
 const SKILLS = [
   { key: 'SPEAKING', label: 'Speaking (Nói)', emoji: '🗣️' },
@@ -185,21 +190,31 @@ export default function BookingHub() {
   };
 
   // Tải báo cáo đối chiếu bài làm và đáp án chuẩn
-  const [downloadingRegId, setDownloadingRegId] = useState<number | null>(null);
+  const [downloadingAction, setDownloadingAction] = useState<{
+    regId: number;
+    type: 'exam-pdf' | 'answer-pdf' | 'csv';
+  } | null>(null);
 
-  const handleDownloadReport = async (regId: number, type: 'pdf' | 'csv') => {
+  const handleDownloadReport = async (regId: number, type: 'exam-pdf' | 'answer-pdf' | 'csv') => {
     try {
-      setDownloadingRegId(regId);
+      setDownloadingAction({ regId, type });
       const res = await bookingService.getMyExamResult(regId);
-      if (type === 'pdf') {
-        exportAnswerSheetPdf(res);
+      if (!res.allowReview) {
+        showToast('Kỳ thi này chưa mở xem/tải đề & đáp án chi tiết.', 'error');
+        return;
+      }
+      if (type === 'exam-pdf') {
+        await downloadExamPaperPdfFile(res);
+      } else if (type === 'answer-pdf') {
+        await downloadCombinedAnswerSheetPdf(res);
       } else {
         exportAnswerSheetCsv(res);
       }
     } catch (err: any) {
-      showToast(err?.response?.data?.message || err?.message || 'Không thể tải báo cáo bài thi lúc này.', 'error');
+      const msg = await extractPdfDownloadError(err, 'Không thể tải báo cáo bài thi lúc này.');
+      showToast(msg, 'error');
     } finally {
-      setDownloadingRegId(null);
+      setDownloadingAction(null);
     }
   };
 
@@ -1080,19 +1095,36 @@ export default function BookingHub() {
                                 </button>
                               )}
                             </div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <button
-                                onClick={() => handleDownloadReport(reg.id, 'pdf')}
-                                disabled={downloadingRegId === reg.id}
-                                className="flex-1 py-2 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold rounded-xl border border-emerald-200 transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                                title="Tải hoặc in phiếu đối chiếu đáp án PDF"
+                                onClick={() => handleDownloadReport(reg.id, 'exam-pdf')}
+                                disabled={downloadingAction?.regId === reg.id}
+                                className="flex-1 min-w-[110px] py-2 px-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold rounded-xl border border-indigo-200 transition-all flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                                title="Tải file PDF Đề Thi"
+                              >
+                                <span>📘</span>
+                                <span>
+                                  {downloadingAction?.regId === reg.id && downloadingAction?.type === 'exam-pdf'
+                                    ? 'Đang tải...'
+                                    : 'Đề Thi (PDF)'}
+                                </span>
+                              </button>
+                              <button
+                                onClick={() => handleDownloadReport(reg.id, 'answer-pdf')}
+                                disabled={downloadingAction?.regId === reg.id}
+                                className="flex-1 min-w-[115px] py-2 px-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold rounded-xl border border-emerald-200 transition-all flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                                title="Tải file PDF Đáp Án & Bài Làm"
                               >
                                 <span>📄</span>
-                                <span>{downloadingRegId === reg.id ? 'Đang tải...' : 'Tải Phiếu Đáp Án (PDF)'}</span>
+                                <span>
+                                  {downloadingAction?.regId === reg.id && downloadingAction?.type === 'answer-pdf'
+                                    ? 'Đang tạo...'
+                                    : 'Đáp Án (PDF)'}
+                                </span>
                               </button>
                               <button
                                 onClick={() => handleDownloadReport(reg.id, 'csv')}
-                                disabled={downloadingRegId === reg.id}
+                                disabled={downloadingAction?.regId === reg.id}
                                 className="py-2 px-3 bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-bold rounded-xl border border-blue-200 transition-all flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
                                 title="Tải file Excel (CSV)"
                               >

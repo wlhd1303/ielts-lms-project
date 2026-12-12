@@ -32,6 +32,7 @@ public class ExamSubmissionResultDto {
     private LocalDateTime submittedAt;
     private String feedback;
     private Boolean allowReview;
+    private String pdfUrl;
 
     // Chi tiết câu hỏi nếu allowReview = true
     private List<QuestionReviewDetailDto> reviewDetails;

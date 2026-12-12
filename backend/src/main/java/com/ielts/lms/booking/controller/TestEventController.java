@@ -3,11 +3,17 @@ package com.ielts.lms.booking.controller;
 import com.ielts.lms.booking.dto.RegisterEventShiftDto;
 import com.ielts.lms.booking.entity.TestEvent;
 import com.ielts.lms.booking.entity.TestEventRegistration;
+import com.ielts.lms.booking.service.ExamPdfExportService;
 import com.ielts.lms.booking.service.TestEventService;
 import com.ielts.lms.entity.User;
 import com.ielts.lms.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -21,6 +27,7 @@ public class TestEventController {
 
     private final TestEventService eventService;
     private final com.ielts.lms.booking.service.TestEventExamService examService;
+    private final ExamPdfExportService examPdfExportService;
     private final UserService userService;
 
     /**
@@ -128,6 +135,32 @@ public class TestEventController {
             @PathVariable Long regId) {
         User currentUser = userService.getMyProfile();
         return ResponseEntity.ok(examService.getMyExamResult(regId, currentUser));
+    }
+
+    /**
+     * Tải file PDF Phiếu Đáp Án & Bài Làm đối chiếu của thí sinh
+     */
+    @GetMapping("/registrations/{regId}/export-answer-pdf")
+    public ResponseEntity<byte[]> exportAnswerSheetPdf(@PathVariable Long regId) {
+        User currentUser = userService.getMyProfile();
+        byte[] pdfBytes = examPdfExportService.generateAnswerSheetPdf(regId, currentUser);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDisposition(
+                ContentDisposition.attachment().filename("Phieu_Dap_An_Reg_" + regId + ".pdf").build()
+        );
+        headers.setContentLength(pdfBytes.length);
+        headers.setCacheControl(CacheControl.noStore());
+        return ResponseEntity.ok().headers(headers).body(pdfBytes);
+    }
+
+    /**
+     * Tải file PDF Đề Thi (không kèm đáp án)
+     */
+    @GetMapping("/registrations/{regId}/export-exam-pdf")
+    public ResponseEntity<Resource> exportExamPaperPdf(@PathVariable Long regId) {
+        User currentUser = userService.getMyProfile();
+        return examPdfExportService.exportExamPaperPdf(regId, currentUser);
     }
 
     /**

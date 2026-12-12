@@ -1,4 +1,127 @@
-import type { ExamSubmissionResult } from '../services/bookingService';
+import { bookingService, type ExamSubmissionResult } from '../services/bookingService';
+
+/**
+ * Thoát ký tự đặc biệt HTML để chống XSS khi dựng trang in
+ */
+function escapeHtml(val: unknown): string {
+  if (val === null || val === undefined) return '';
+  return String(val)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Chuẩn hóa tên file ASCII an toàn cho PDF download
+ */
+export function sanitizePdfFilename(name: string): string {
+  const cleaned = (name || 'tai_lieu')
+    .trim()
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9._-]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return cleaned || 'tai_lieu';
+}
+
+/**
+ * Kiểm tra Blob có thực sự bắt đầu bằng header chuẩn %PDF- hay không
+ */
+async function assertPdfBlob(blob: Blob): Promise<void> {
+  if (!(blob instanceof Blob) || blob.size < 5) {
+    throw new Error('Tệp PDF nhận được bị rỗng hoặc không hợp lệ.');
+  }
+  const header = await blob.slice(0, 5).text();
+  if (header !== '%PDF-') {
+    try {
+      const text = await blob.slice(0, 2048).text();
+      if (text.trim().startsWith('{')) {
+        const parsed = JSON.parse(text);
+        if (parsed?.message) {
+          throw new Error(parsed.message);
+        }
+      }
+    } catch (inner: any) {
+      if (inner instanceof Error && inner.message && !inner.message.includes('JSON')) {
+        throw inner;
+      }
+    }
+    throw new Error('Nội dung tải về không phải định dạng PDF hợp lệ.');
+  }
+}
+
+/**
+ * Trích xuất thông báo lỗi dễ đọc từ Axios Error (kể cả khi responseType = 'blob')
+ */
+export async function extractPdfDownloadError(err: any, fallback: string): Promise<string> {
+  const blobData = err?.response?.data;
+  if (blobData instanceof Blob) {
+    try {
+      const text = await blobData.text();
+      if (text.trim().startsWith('{')) {
+        const parsed = JSON.parse(text);
+        if (parsed?.message) return parsed.message;
+      }
+    } catch {
+      // ignore parse failure
+    }
+  }
+  return err?.response?.data?.message || err?.message || fallback;
+}
+
+/**
+ * Kích hoạt tải file Blob xuống máy người dùng
+ */
+export function triggerBlobDownload(blob: Blob, filename: string): void {
+  const safeName = filename.toLowerCase().endsWith('.pdf') ? filename : `${filename}.pdf`;
+  const link = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  link.href = url;
+  link.download = safeName;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * Tải trực tiếp file PDF Đáp Án & Bài Làm đối chiếu (OpenPDF A4 tiếng Việt từ Backend)
+ */
+export async function downloadCombinedAnswerSheetPdf(result: ExamSubmissionResult): Promise<void> {
+  const blob = await bookingService.downloadAnswerSheetPdf(result.registrationId);
+  await assertPdfBlob(blob);
+  const slug = sanitizePdfFilename(result.studentName || 'thi_sinh');
+  triggerBlobDownload(blob, `Phieu_Dap_An_${slug}_reg${result.registrationId}.pdf`);
+}
+
+/**
+ * Tải trực tiếp file PDF Đề Thi (static public path hoặc Backend proxy / generated A4 PDF)
+ */
+export async function downloadExamPaperPdfFile(result: ExamSubmissionResult): Promise<void> {
+  const rawPdfUrl = (result.pdfUrl || '').trim();
+  const slug = sanitizePdfFilename(result.eventTitle || `event_${result.eventId}`);
+  const filename = `De_Thi_${slug}.pdf`;
+
+  if (rawPdfUrl.startsWith('/')) {
+    const res = await fetch(rawPdfUrl);
+    if (!res.ok) {
+      throw new Error('Không thể tải file PDF đề thi từ máy chủ.');
+    }
+    const blob = await res.blob();
+    await assertPdfBlob(blob);
+    triggerBlobDownload(blob, filename);
+    return;
+  }
+
+  const blob = await bookingService.downloadExamPaperPdf(result.registrationId);
+  await assertPdfBlob(blob);
+  triggerBlobDownload(blob, filename);
+}
 
 /**
  * Định dạng ngày giờ chuẩn tiếng Việt
@@ -47,7 +170,7 @@ export function exportAnswerSheetPdf(result: ExamSubmissionResult): void {
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>Phiếu Đáp Án - ${result.studentName || 'Thí sinh'} - ${result.eventTitle || 'Kỳ thi IELTS'}</title>
+  <title>Phiếu Đáp Án - ${escapeHtml(result.studentName || 'Thí sinh')} - ${escapeHtml(result.eventTitle || 'Kỳ thi IELTS')}</title>
   <style>
     @page {
       size: A4;
@@ -301,7 +424,7 @@ export function exportAnswerSheetPdf(result: ExamSubmissionResult): void {
       <p>Hệ Thống Luyện Thi & Thi Thử Trực Tuyến LMS IELTS</p>
     </div>
     <div class="exam-tag">
-      ${result.examFormat || 'ONLINE'} EXAM
+      ${escapeHtml(result.examFormat || 'ONLINE')} EXAM
     </div>
   </div>
 
@@ -310,19 +433,19 @@ export function exportAnswerSheetPdf(result: ExamSubmissionResult): void {
       <div class="card-title">Thông Tin Thí Sinh & Kỳ Thi</div>
       <div class="info-row">
         <span class="info-label">Họ và tên thí sinh:</span>
-        <span class="info-value">${result.studentName || 'Thí sinh'}</span>
+        <span class="info-value">${escapeHtml(result.studentName || 'Thí sinh')}</span>
       </div>
       <div class="info-row">
         <span class="info-label">Tên kỳ thi:</span>
-        <span class="info-value">${result.eventTitle || 'Kỳ thi thử IELTS'}</span>
+        <span class="info-value">${escapeHtml(result.eventTitle || 'Kỳ thi thử IELTS')}</span>
       </div>
       <div class="info-row">
         <span class="info-label">Ca thi:</span>
-        <span class="info-value">${result.shiftName || 'Mặc định'}</span>
+        <span class="info-value">${escapeHtml(result.shiftName || 'Mặc định')}</span>
       </div>
       <div class="info-row">
         <span class="info-label">Mã đăng ký (Reg ID):</span>
-        <span class="info-value">#${result.registrationId}</span>
+        <span class="info-value">#${escapeHtml(result.registrationId)}</span>
       </div>
     </div>
 
@@ -330,7 +453,7 @@ export function exportAnswerSheetPdf(result: ExamSubmissionResult): void {
       <div class="card-title">Thời Gian & Kỹ Năng</div>
       <div class="info-row">
         <span class="info-label">Kỹ năng thi:</span>
-        <span class="info-value">${result.skillType || 'READING & LISTENING'}</span>
+        <span class="info-value">${escapeHtml(result.skillType || 'READING & LISTENING')}</span>
       </div>
       <div class="info-row">
         <span class="info-label">Thời điểm nộp bài:</span>
@@ -380,7 +503,7 @@ export function exportAnswerSheetPdf(result: ExamSubmissionResult): void {
   ${result.feedback ? `
     <div class="feedback-box">
       <strong>Nhận xét từ Giảng viên / Hệ thống:</strong>
-      <p style="margin: 4px 0 0 0; font-style: italic;">${result.feedback}</p>
+      <p style="margin: 4px 0 0 0; font-style: italic;">${escapeHtml(result.feedback)}</p>
     </div>
   ` : ''}
 
@@ -408,10 +531,10 @@ export function exportAnswerSheetPdf(result: ExamSubmissionResult): void {
 
           return `
             <tr class="${rowClass}">
-              <td style="text-align: center; font-weight: 800;">${item.questionNumber}</td>
-              <td style="font-weight: 700; color: #475569;">${item.skill || 'READING'}</td>
-              <td class="ans-mono ${isCorrect ? 'text-correct' : 'text-wrong'}">${item.studentAnswer || '(Để trống)'}</td>
-              <td class="ans-mono text-correct">${item.correctAnswer || '-'}</td>
+              <td style="text-align: center; font-weight: 800;">${escapeHtml(item.questionNumber)}</td>
+              <td style="font-weight: 700; color: #475569;">${escapeHtml(item.skill || 'READING')}</td>
+              <td class="ans-mono ${isCorrect ? 'text-correct' : 'text-wrong'}">${escapeHtml(item.studentAnswer || '(Để trống)')}</td>
+              <td class="ans-mono text-correct">${escapeHtml(item.correctAnswer || '-')}</td>
               <td style="text-align: center; font-weight: 800;" class="${statusClass}">${statusText}</td>
             </tr>
           `;

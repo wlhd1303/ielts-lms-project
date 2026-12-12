@@ -5,8 +5,11 @@ import com.ielts.lms.booking.controller.TestEventController;
 import com.ielts.lms.booking.dto.RegisterEventShiftDto;
 import com.ielts.lms.booking.entity.TestEvent;
 import com.ielts.lms.booking.entity.TestEventRegistration;
+import com.ielts.lms.booking.service.ExamPdfExportService;
+import com.ielts.lms.booking.service.TestEventExamService;
 import com.ielts.lms.booking.service.TestEventService;
 import com.ielts.lms.entity.User;
+import com.ielts.lms.exception.GlobalExceptionHandler;
 import com.ielts.lms.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -15,19 +18,22 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @ExtendWith(MockitoExtension.class)
 class TestEventControllerTest {
@@ -36,6 +42,12 @@ class TestEventControllerTest {
 
     @Mock
     private TestEventService eventService;
+
+    @Mock
+    private TestEventExamService examService;
+
+    @Mock
+    private ExamPdfExportService examPdfExportService;
 
     @Mock
     private UserService userService;
@@ -48,7 +60,9 @@ class TestEventControllerTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(testEventController).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(testEventController)
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
         objectMapper = new ObjectMapper();
 
         mockStudent = new User();
@@ -121,5 +135,53 @@ class TestEventControllerTest {
                 .andExpect(jsonPath("$.message").value("Đã hủy đăng ký ca thi thành công!"));
 
         verify(eventService).cancelRegistration(100L, mockStudent);
+    }
+
+    @Test
+    @DisplayName("TC-EVT-API-05: GET /export-answer-pdf trả về application/pdf attachment")
+    void testExportAnswerSheetPdfEndpoint() throws Exception {
+        byte[] samplePdf = "%PDF-1.4\n...".getBytes(StandardCharsets.US_ASCII);
+        when(userService.getMyProfile()).thenReturn(mockStudent);
+        when(examPdfExportService.generateAnswerSheetPdf(100L, mockStudent)).thenReturn(samplePdf);
+
+        mockMvc.perform(get("/api/booking/events/registrations/100/export-answer-pdf"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"Phieu_Dap_An_Reg_100.pdf\""))
+                .andExpect(content().bytes(samplePdf));
+    }
+
+    @Test
+    @DisplayName("TC-EVT-API-06: GET /export-exam-pdf trả về PDF Đề Thi attachment")
+    void testExportExamPaperPdfEndpoint() throws Exception {
+        byte[] samplePdf = "%PDF-1.4\nEXAM".getBytes(StandardCharsets.US_ASCII);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDisposition(ContentDisposition.attachment().filename("De_Thi_IELTS.pdf").build());
+
+        when(userService.getMyProfile()).thenReturn(mockStudent);
+        when(examPdfExportService.exportExamPaperPdf(100L, mockStudent))
+                .thenReturn(ResponseEntity.ok().headers(headers).body(new ByteArrayResource(samplePdf)));
+
+        mockMvc.perform(get("/api/booking/events/registrations/100/export-exam-pdf"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"De_Thi_IELTS.pdf\""))
+                .andExpect(content().bytes(samplePdf));
+    }
+
+    @Test
+    @DisplayName("TC-EVT-API-07: GET /export-answer-pdf trả về 400 JSON message khi service throw RuntimeException")
+    void testExportAnswerSheetPdfReturns400JsonOnRuntimeException() throws Exception {
+        when(userService.getMyProfile()).thenReturn(mockStudent);
+        when(examPdfExportService.generateAnswerSheetPdf(100L, mockStudent))
+                .thenThrow(new RuntimeException("Bạn chưa nộp bài thi nên chưa thể tải phiếu đáp án!"));
+
+        mockMvc.perform(get("/api/booking/events/registrations/100/export-answer-pdf"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.message").value("Bạn chưa nộp bài thi nên chưa thể tải phiếu đáp án!"));
     }
 }
