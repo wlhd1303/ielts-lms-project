@@ -85,6 +85,7 @@ export interface TestEventShift {
   eventTitle?: string;
   eventDate?: string;
   examFormat?: 'OFFLINE' | 'ONLINE';
+  skillType?: string;
 }
 
 export interface TestEvent {
@@ -204,6 +205,7 @@ export interface ExamSubmissionResult {
   feedback?: string;
   allowReview?: boolean;
   pdfUrl?: string;
+  audioUrl?: string;
   reviewDetails?: QuestionReviewDetail[];
 }
 
@@ -491,6 +493,18 @@ export const bookingService = {
     const blob = res?.data instanceof Blob ? res.data : res;
     if (!(blob instanceof Blob)) {
       throw new Error('Phản hồi PDF đề thi không hợp lệ.');
+    }
+    return blob;
+  },
+
+  downloadExamAudio: async (regId: number): Promise<Blob> => {
+    const res: any = await axiosClient.get(`/api/booking/events/registrations/${regId}/export-audio`, {
+      responseType: 'blob',
+      timeout: 300000
+    });
+    const blob = res?.data instanceof Blob ? res.data : res;
+    if (!(blob instanceof Blob)) {
+      throw new Error('Phản hồi tệp âm thanh không hợp lệ.');
     }
     return blob;
   },

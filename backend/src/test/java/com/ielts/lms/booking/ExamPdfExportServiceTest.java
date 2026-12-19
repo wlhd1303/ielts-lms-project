@@ -22,7 +22,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -39,6 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -52,6 +55,9 @@ class ExamPdfExportServiceTest {
 
     @Mock
     private TestEventQuestionRepository questionRepository;
+
+    @Mock
+    private AudioProxyService audioProxyService;
 
     private PdfProxyService pdfProxyService;
     private ObjectMapper objectMapper;
@@ -69,6 +75,7 @@ class ExamPdfExportServiceTest {
                 registrationRepository,
                 questionRepository,
                 pdfProxyService,
+                audioProxyService,
                 objectMapper
         );
 
@@ -351,5 +358,130 @@ class ExamPdfExportServiceTest {
                 .isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(pdfProxyService.proxyPdfStream("file:///etc/passwd", false, "de.pdf").getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    @DisplayName("7. exportExamAudio stream qua AudioProxyService khi thí sinh đã nộp bài và allowReview = true")
+    void testExportExamAudioAllowedForSubmittedStudent() {
+        TestEvent event = new TestEvent();
+        event.setId(21L);
+        event.setTitle("Thi Thử Listening Đợt 12");
+        event.setSkillType("LISTENING");
+        event.setAllowReview(true);
+        event.setAudioUrl("https://cdn.example.com/listening-12.mp3");
+
+        TestEventShift shift = new TestEventShift();
+        shift.setId(31L);
+        shift.setTestEvent(event);
+
+        TestEventRegistration reg = new TestEventRegistration();
+        reg.setId(120L);
+        reg.setUser(student);
+        reg.setStatus("ATTENDED");
+        reg.setExamSubmittedAt(Timestamp.valueOf(LocalDateTime.now()));
+        reg.setShift(shift);
+
+        byte[] audioBytes = "FAKE_MP3_BYTES".getBytes(StandardCharsets.US_ASCII);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.parseMediaType("audio/mpeg"));
+        headers.setContentDisposition(ContentDisposition.attachment().filename("Audio_Thi_Thu_Listening_Dot_12.mp3").build());
+
+        when(registrationRepository.findById(120L)).thenReturn(Optional.of(reg));
+        when(examService.isWithinAutoFinalizeGraceWindow(eq(reg), eq(event), any(LocalDateTime.class))).thenReturn(false);
+        when(audioProxyService.proxyAudioStream(
+                "https://cdn.example.com/listening-12.mp3",
+                null,
+                true,
+                "Audio_Thi_Thu_Listening_Dot_12"
+        )).thenReturn(ResponseEntity.ok().headers(headers).body(new ByteArrayResource(audioBytes)));
+
+        ResponseEntity<Resource> response = pdfExportService.exportExamAudio(120L, student);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.parseMediaType("audio/mpeg"));
+        assertThat(response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION))
+                .contains("attachment")
+                .contains("Audio_Thi_Thu_Listening_Dot_12.mp3");
+        verify(audioProxyService).proxyAudioStream(
+                "https://cdn.example.com/listening-12.mp3",
+                null,
+                true,
+                "Audio_Thi_Thu_Listening_Dot_12"
+        );
+    }
+
+    @Test
+    @DisplayName("8. exportExamAudio chặn thí sinh chưa nộp bài, allowReview = false, trong grace window và URL không hợp lệ")
+    void testExportExamAudioSecurityAndValidationChecks() {
+        TestEvent event = new TestEvent();
+        event.setId(22L);
+        event.setTitle("Listening Security Test");
+        event.setSkillType("LISTENING");
+        event.setAllowReview(true);
+        event.setAudioUrl("https://cdn.example.com/test.mp3");
+
+        TestEventShift shift = new TestEventShift();
+        shift.setId(32L);
+        shift.setTestEvent(event);
+
+        TestEventRegistration reg = new TestEventRegistration();
+        reg.setId(121L);
+        reg.setUser(student);
+        reg.setStatus("IN_PROGRESS");
+        reg.setExamSubmittedAt(null);
+        reg.setShift(shift);
+
+        when(registrationRepository.findById(121L)).thenReturn(Optional.of(reg));
+
+        // Chưa nộp bài -> chặn
+        assertThatThrownBy(() -> pdfExportService.exportExamAudio(121L, student))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("hoàn thành và nộp bài");
+
+        // Người khác -> chặn
+        User other = new User();
+        other.setId(999L);
+        other.setRole("ROLE_USER");
+        assertThatThrownBy(() -> pdfExportService.exportExamAudio(121L, other))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("không có quyền");
+
+        // Đã nộp nhưng allowReview = false -> chặn học viên
+        reg.setStatus("ATTENDED");
+        reg.setExamSubmittedAt(Timestamp.valueOf(LocalDateTime.now()));
+        event.setAllowReview(false);
+        when(examService.isWithinAutoFinalizeGraceWindow(eq(reg), eq(event), any(LocalDateTime.class))).thenReturn(false);
+        assertThatThrownBy(() -> pdfExportService.exportExamAudio(121L, student))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("chưa mở cho phép tải");
+
+        // Admin vẫn tải được dù allowReview = false
+        when(audioProxyService.proxyAudioStream(
+                "https://cdn.example.com/test.mp3",
+                null,
+                true,
+                "Audio_Listening_Security_Test"
+        )).thenReturn(ResponseEntity.ok().body(new ByteArrayResource(new byte[]{1, 2, 3})));
+        ResponseEntity<Resource> adminResp = pdfExportService.exportExamAudio(121L, admin);
+        assertThat(adminResp.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        // Trong grace window -> chặn học viên dù allowReview = true
+        event.setAllowReview(true);
+        when(examService.isWithinAutoFinalizeGraceWindow(eq(reg), eq(event), any(LocalDateTime.class))).thenReturn(true);
+        assertThatThrownBy(() -> pdfExportService.exportExamAudio(121L, student))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("chưa mở cho phép tải");
+
+        // URL thiếu / rỗng / không phải http(s) -> thông báo thân thiện
+        when(examService.isWithinAutoFinalizeGraceWindow(eq(reg), eq(event), any(LocalDateTime.class))).thenReturn(false);
+        event.setAudioUrl("");
+        assertThatThrownBy(() -> pdfExportService.exportExamAudio(121L, student))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("chưa có file âm thanh (Audio)");
+
+        event.setAudioUrl("ftp://cdn.example.com/test.mp3");
+        assertThatThrownBy(() -> pdfExportService.exportExamAudio(121L, student))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("chưa có file âm thanh (Audio)");
     }
 }

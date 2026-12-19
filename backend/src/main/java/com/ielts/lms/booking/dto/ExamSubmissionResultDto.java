@@ -33,6 +33,7 @@ public class ExamSubmissionResultDto {
     private String feedback;
     private Boolean allowReview;
     private String pdfUrl;
+    private String audioUrl;
 
     // Chi tiết câu hỏi nếu allowReview = true
     private List<QuestionReviewDetailDto> reviewDetails;

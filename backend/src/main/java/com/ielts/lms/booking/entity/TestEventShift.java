@@ -57,4 +57,9 @@ public class TestEventShift {
     public String getExamFormat() {
         return testEvent != null ? testEvent.getExamFormat() : null;
     }
+
+    @JsonProperty(value = "skillType", access = JsonProperty.Access.READ_ONLY)
+    public String getSkillType() {
+        return testEvent != null ? testEvent.getSkillType() : null;
+    }
 }

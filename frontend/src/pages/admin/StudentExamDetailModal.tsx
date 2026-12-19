@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { bookingService, type ExamSubmissionResult } from '../../services/bookingService';
 import {
   downloadCombinedAnswerSheetPdf,
+  downloadExamAudioFile,
   downloadExamPaperPdfFile,
   exportAnswerSheetCsv,
   extractPdfDownloadError
@@ -19,7 +20,7 @@ export default function StudentExamDetailModal({
   const [detail, setDetail] = useState<ExamSubmissionResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [regrading, setRegrading] = useState(false);
-  const [downloadingPdf, setDownloadingPdf] = useState<'exam' | 'answer' | null>(null);
+  const [downloadingPdf, setDownloadingPdf] = useState<'exam' | 'answer' | 'audio' | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
   const fetchDetail = async () => {
@@ -52,18 +53,23 @@ export default function StudentExamDetailModal({
     }
   };
 
-  const handleDownloadPdf = async (type: 'exam' | 'answer') => {
+  const handleDownloadPdf = async (type: 'exam' | 'answer' | 'audio') => {
     if (!detail || downloadingPdf) return;
     try {
       setDownloadError(null);
       setDownloadingPdf(type);
       if (type === 'exam') {
         await downloadExamPaperPdfFile(detail);
+      } else if (type === 'audio') {
+        await downloadExamAudioFile(detail);
       } else {
         await downloadCombinedAnswerSheetPdf(detail);
       }
     } catch (err: any) {
-      const msg = await extractPdfDownloadError(err, 'Không thể tải file PDF lúc này.');
+      const msg = await extractPdfDownloadError(
+        err,
+        type === 'audio' ? 'Không thể tải tệp âm thanh (Audio) lúc này.' : 'Không thể tải file PDF lúc này.'
+      );
       setDownloadError(msg);
     } finally {
       setDownloadingPdf(null);
@@ -233,6 +239,19 @@ export default function StudentExamDetailModal({
                   title="Tải file PDF đề thi"
                 >
                   <span>📘</span> {downloadingPdf === 'exam' ? 'Đang tải Đề Thi...' : 'Tải Đề Thi (PDF)'}
+                </button>
+              )}
+              {detail &&
+                (['LISTENING', 'BOTH'].includes((detail.skillType || '').toUpperCase()) ||
+                  Boolean(detail.audioUrl?.trim())) && (
+                <button
+                  type="button"
+                  disabled={downloadingPdf !== null}
+                  onClick={() => handleDownloadPdf('audio')}
+                  className="px-3.5 py-2 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-300 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs disabled:opacity-60"
+                  title="Tải file Audio đề thi Listening (MP3)"
+                >
+                  <span>🎧</span> {downloadingPdf === 'audio' ? 'Đang tải Audio...' : 'Tải Audio (MP3)'}
                 </button>
               )}
               {detail && detail.reviewDetails && detail.reviewDetails.length > 0 && (

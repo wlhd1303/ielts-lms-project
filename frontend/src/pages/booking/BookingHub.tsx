@@ -11,6 +11,7 @@ import { authService } from '../../services/authService';
 import EventLeaderboardModal from '../../components/booking/EventLeaderboardModal';
 import {
   downloadCombinedAnswerSheetPdf,
+  downloadExamAudioFile,
   downloadExamPaperPdfFile,
   exportAnswerSheetCsv,
   extractPdfDownloadError
@@ -192,10 +193,10 @@ export default function BookingHub() {
   // Tải báo cáo đối chiếu bài làm và đáp án chuẩn
   const [downloadingAction, setDownloadingAction] = useState<{
     regId: number;
-    type: 'exam-pdf' | 'answer-pdf' | 'csv';
+    type: 'exam-pdf' | 'answer-pdf' | 'audio' | 'csv';
   } | null>(null);
 
-  const handleDownloadReport = async (regId: number, type: 'exam-pdf' | 'answer-pdf' | 'csv') => {
+  const handleDownloadReport = async (regId: number, type: 'exam-pdf' | 'answer-pdf' | 'audio' | 'csv') => {
     try {
       setDownloadingAction({ regId, type });
       const res = await bookingService.getMyExamResult(regId);
@@ -207,6 +208,8 @@ export default function BookingHub() {
         await downloadExamPaperPdfFile(res);
       } else if (type === 'answer-pdf') {
         await downloadCombinedAnswerSheetPdf(res);
+      } else if (type === 'audio') {
+        await downloadExamAudioFile(res);
       } else {
         exportAnswerSheetCsv(res);
       }
@@ -969,6 +972,9 @@ export default function BookingHub() {
                     const ticketEventTitle = reg.shift?.eventTitle || matchedEvent?.title;
                     const ticketEventDate = reg.shift?.eventDate || matchedEvent?.eventDate;
                     const isOnlineExam = (reg.shift?.examFormat || matchedEvent?.examFormat) === 'ONLINE';
+                    const isListeningEvent = ['LISTENING', 'BOTH'].includes(
+                      (reg.shift?.skillType || matchedEvent?.skillType || '').toUpperCase()
+                    );
                     return (
                     <div
                       key={reg.id}
@@ -1114,6 +1120,21 @@ export default function BookingHub() {
                                     : 'Đề Thi (PDF)'}
                                 </span>
                               </button>
+                              {isListeningEvent && (
+                                <button
+                                  onClick={() => handleDownloadReport(reg.id, 'audio')}
+                                  disabled={downloadingAction?.regId === reg.id}
+                                  className="flex-1 min-w-[110px] py-2 px-2.5 bg-purple-50 hover:bg-purple-100 text-purple-800 text-xs font-bold rounded-xl border border-purple-200 transition-all flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                                  title="Tải file Audio đề thi Listening (MP3)"
+                                >
+                                  <span>🎧</span>
+                                  <span>
+                                    {downloadingAction?.regId === reg.id && downloadingAction?.type === 'audio'
+                                      ? 'Đang tải...'
+                                      : 'Audio (MP3)'}
+                                  </span>
+                                </button>
+                              )}
                               <button
                                 onClick={() => handleDownloadReport(reg.id, 'answer-pdf')}
                                 disabled={downloadingAction?.regId === reg.id}

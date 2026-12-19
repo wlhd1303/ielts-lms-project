@@ -219,4 +219,37 @@ class TestEventControllerTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.message").value("Bạn chưa nộp bài thi nên chưa thể tải phiếu đáp án!"));
     }
+
+    @Test
+    @DisplayName("TC-EVT-API-08: GET /export-audio trả về audio/mpeg attachment")
+    void testExportExamAudioEndpoint() throws Exception {
+        byte[] sampleAudio = "ID3\u0003\u0000\u0000".getBytes(StandardCharsets.ISO_8859_1);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.parseMediaType("audio/mpeg"));
+        headers.setContentDisposition(ContentDisposition.attachment().filename("Audio_IELTS.mp3").build());
+
+        when(userService.getMyProfile()).thenReturn(mockStudent);
+        when(examPdfExportService.exportExamAudio(100L, mockStudent))
+                .thenReturn(ResponseEntity.ok().headers(headers).body(new ByteArrayResource(sampleAudio)));
+
+        mockMvc.perform(get("/api/booking/events/registrations/100/export-audio"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.parseMediaType("audio/mpeg")))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"Audio_IELTS.mp3\""))
+                .andExpect(content().bytes(sampleAudio));
+    }
+
+    @Test
+    @DisplayName("TC-EVT-API-09: GET /export-audio trả về 400 JSON message khi service throw RuntimeException")
+    void testExportExamAudioReturns400JsonOnRuntimeException() throws Exception {
+        when(userService.getMyProfile()).thenReturn(mockStudent);
+        when(examPdfExportService.exportExamAudio(100L, mockStudent))
+                .thenThrow(new RuntimeException("Kỳ thi này hiện chưa có file âm thanh (Audio) để tải về!"));
+
+        mockMvc.perform(get("/api/booking/events/registrations/100/export-audio"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.message").value("Kỳ thi này hiện chưa có file âm thanh (Audio) để tải về!"));
+    }
 }

@@ -180,6 +180,15 @@ public class TestEventController {
     }
 
     /**
+     * Tải file Audio (MP3/WAV/M4A/OGG) của đề thi Listening
+     */
+    @GetMapping("/registrations/{regId}/export-audio")
+    public ResponseEntity<Resource> exportExamAudio(@PathVariable Long regId) {
+        User currentUser = userService.getMyProfile();
+        return examPdfExportService.exportExamAudio(regId, currentUser);
+    }
+
+    /**
      * Admin tự reset lượt thi của mình trong ca thi để kiểm thử
      */
     @PostMapping("/shifts/{shiftId}/reset-my-exam")

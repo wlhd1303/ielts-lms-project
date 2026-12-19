@@ -91,6 +91,7 @@ public class ExamPdfExportService {
     private final TestEventRegistrationRepository registrationRepository;
     private final TestEventQuestionRepository questionRepository;
     private final PdfProxyService pdfProxyService;
+    private final AudioProxyService audioProxyService;
     private final ObjectMapper objectMapper;
 
     /**
@@ -387,6 +388,47 @@ public class ExamPdfExportService {
         return ResponseEntity.ok()
                 .headers(headers)
                 .body(new ByteArrayResource(generatedBytes));
+    }
+
+    /**
+     * Xuất file Audio (MP3/WAV/M4A/OGG) của đề thi Listening bằng streaming proxy kèm đầy đủ kiểm tra quyền.
+     */
+    public ResponseEntity<Resource> exportExamAudio(Long registrationId, User currentUser) {
+        TestEventRegistration reg = registrationRepository.findById(registrationId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin đăng ký ID " + registrationId));
+
+        boolean isAdmin = isAdminUser(currentUser);
+        if (!isAdmin && (currentUser == null || reg.getUser() == null || !Objects.equals(reg.getUser().getId(), currentUser.getId()))) {
+            throw new RuntimeException("Bạn không có quyền tải audio của thí sinh này!");
+        }
+
+        boolean isSubmitted = reg.getExamSubmittedAt() != null
+                || "SUBMITTED".equalsIgnoreCase(reg.getStatus())
+                || "ATTENDED".equalsIgnoreCase(reg.getStatus());
+        if (!isAdmin && !isSubmitted) {
+            throw new RuntimeException("Bạn cần hoàn thành và nộp bài thi trước khi tải audio!");
+        }
+
+        TestEventShift shift = reg.getShift();
+        TestEvent event = shift != null ? shift.getTestEvent() : null;
+        if (event == null) {
+            throw new RuntimeException("Không tìm thấy thông tin kỳ thi!");
+        }
+
+        boolean inGraceWindow = !isAdmin && examService.isWithinAutoFinalizeGraceWindow(
+                reg, event, LocalDateTime.now(TestEventExamService.VN_ZONE));
+        if (inGraceWindow || (!isAdmin && !Boolean.TRUE.equals(event.getAllowReview()))) {
+            throw new RuntimeException("Kỳ thi này hiện chưa mở cho phép tải file âm thanh (Audio)!");
+        }
+
+        String rawAudioUrl = event.getAudioUrl() != null ? event.getAudioUrl().trim() : "";
+        String lowerAudioUrl = rawAudioUrl.toLowerCase(Locale.ROOT);
+        if (rawAudioUrl.isEmpty() || (!lowerAudioUrl.startsWith("http://") && !lowerAudioUrl.startsWith("https://"))) {
+            throw new RuntimeException("Kỳ thi này hiện chưa có file âm thanh (Audio) để tải về!");
+        }
+
+        String filename = "Audio_" + toAsciiSlug(event.getTitle(), "IELTS_Event_" + event.getId());
+        return audioProxyService.proxyAudioStream(rawAudioUrl, null, true, filename);
     }
 
     private byte[] buildExamPaperPdfBytes(TestEvent event, TestEventShift shift, TestEventRegistration reg) {

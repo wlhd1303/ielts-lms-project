@@ -14,6 +14,7 @@ import java.net.InetAddress;
 import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
@@ -153,6 +154,18 @@ public class AudioProxyService {
      * Proxy stream audio kèm hỗ trợ HTTP Range (206 Partial Content) và kiểm tra SSRF trên mọi bước redirect.
      */
     public ResponseEntity<Resource> proxyAudioStream(String targetUrl, String rangeHeader) {
+        return proxyAudioStream(targetUrl, rangeHeader, false, null);
+    }
+
+    /**
+     * Proxy stream audio kèm tùy chọn tải xuống dạng attachment (no-store, filename an toàn kèm phần mở rộng).
+     */
+    public ResponseEntity<Resource> proxyAudioStream(
+            String targetUrl,
+            String rangeHeader,
+            boolean asAttachment,
+            String downloadFilename
+    ) {
         HttpURLConnection connection = null;
         try {
             String resolvedUrl = resolveAudioUrl(targetUrl);
@@ -221,10 +234,7 @@ public class AudioProxyService {
             MediaType mediaType = inferAudioMediaType(remoteContentType, result.finalUrl);
 
             HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(mediaType);
-            headers.set("Accept-Ranges", "bytes");
-            headers.setCacheControl(CacheControl.maxAge(3600, TimeUnit.SECONDS).cachePublic());
-            headers.setContentDisposition(ContentDisposition.inline().build());
+            applyAudioResponseHeaders(headers, mediaType, asAttachment, downloadFilename);
 
             long contentLength = connection.getContentLengthLong();
             if (contentLength >= 0) {
@@ -389,6 +399,80 @@ public class AudioProxyService {
             return base;
         }
         return base + (base.contains("?") ? "&" : "?") + params;
+    }
+
+    public void applyAudioResponseHeaders(
+            HttpHeaders headers,
+            MediaType mediaType,
+            boolean asAttachment,
+            String downloadFilename
+    ) {
+        headers.setContentType(mediaType);
+        headers.set("Accept-Ranges", "bytes");
+        if (asAttachment) {
+            headers.setCacheControl(CacheControl.noStore());
+            String finalFilename = resolveAttachmentFilename(downloadFilename, mediaType);
+            headers.setContentDisposition(ContentDisposition.attachment().filename(finalFilename).build());
+        } else {
+            headers.setCacheControl(CacheControl.maxAge(3600, TimeUnit.SECONDS).cachePublic());
+            headers.setContentDisposition(ContentDisposition.inline().build());
+        }
+    }
+
+    public String sanitizeAudioFilename(String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return "Audio_IELTS";
+        }
+        String replaced = raw.trim().replace('đ', 'd').replace('Đ', 'D');
+        String normalized = Normalizer.normalize(replaced, Normalizer.Form.NFD);
+        String noMarks = normalized.replaceAll("\\p{M}+", "");
+        String safe = noMarks.replaceAll("[^a-zA-Z0-9._-]+", "_");
+        while (safe.contains("..")) {
+            safe = safe.replace("..", "_");
+        }
+        safe = safe.replaceAll("_+", "_").replaceAll("^[_.]+|[_.]+$", "");
+        return safe.isEmpty() ? "Audio_IELTS" : safe;
+    }
+
+    public String resolveAttachmentFilename(String downloadFilename, MediaType mediaType) {
+        String baseName = sanitizeAudioFilename(downloadFilename);
+        String lower = baseName.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".mp3")
+                || lower.endsWith(".wav")
+                || lower.endsWith(".m4a")
+                || lower.endsWith(".ogg")
+                || lower.endsWith(".aac")
+                || lower.endsWith(".flac")) {
+            return baseName;
+        }
+        String ext = ".mp3";
+        if (mediaType != null) {
+            String mime = (mediaType.getType() + "/" + mediaType.getSubtype()).toLowerCase(Locale.ROOT);
+            switch (mime) {
+                case "audio/wav":
+                case "audio/x-wav":
+                    ext = ".wav";
+                    break;
+                case "audio/mp4":
+                case "audio/x-m4a":
+                    ext = ".m4a";
+                    break;
+                case "audio/ogg":
+                    ext = ".ogg";
+                    break;
+                case "audio/aac":
+                    ext = ".aac";
+                    break;
+                case "audio/flac":
+                    ext = ".flac";
+                    break;
+                case "audio/mpeg":
+                default:
+                    ext = ".mp3";
+                    break;
+            }
+        }
+        return baseName + ext;
     }
 
     private MediaType inferAudioMediaType(String remoteContentType, String url) {

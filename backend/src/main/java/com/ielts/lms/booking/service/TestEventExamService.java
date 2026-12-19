@@ -678,6 +678,7 @@ public class TestEventExamService {
                 .feedback(registration.getFeedback())
                 .allowReview(allowReview)
                 .pdfUrl(allowReview ? event.getPdfUrl() : null)
+                .audioUrl(allowReview ? event.getAudioUrl() : null)
                 .reviewDetails(allowReview ? reviewList : null)
                 .build();
     }
@@ -828,6 +829,7 @@ public class TestEventExamService {
                 .feedback(reg.getFeedback())
                 .allowReview(isAdmin ? event.getAllowReview() : effectiveAllowReview)
                 .pdfUrl((isAdmin || effectiveAllowReview) ? event.getPdfUrl() : null)
+                .audioUrl((isAdmin || effectiveAllowReview) ? event.getAudioUrl() : null)
                 .reviewDetails(reviewList)
                 .build();
     }

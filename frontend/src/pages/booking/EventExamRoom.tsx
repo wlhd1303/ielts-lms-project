@@ -26,6 +26,7 @@ import InteractivePdfViewer from '../../components/InteractivePdfViewer';
 import EventLeaderboardModal from '../../components/booking/EventLeaderboardModal';
 import {
   downloadCombinedAnswerSheetPdf,
+  downloadExamAudioFile,
   downloadExamPaperPdfFile,
   exportAnswerSheetCsv,
   extractPdfDownloadError
@@ -72,7 +73,7 @@ export default function EventExamRoom() {
   const [resultRecord, setResultRecord] = useState<ExamSubmissionResult | null>(null);
   const [showReview, setShowReview] = useState(false);
   const [showLeaderboardModal, setShowLeaderboardModal] = useState(false);
-  const [downloadingPdfType, setDownloadingPdfType] = useState<'answer' | 'exam' | null>(null);
+  const [downloadingPdfType, setDownloadingPdfType] = useState<'exam' | 'answer' | 'audio' | null>(null);
 
   // 2-tier Auto-Save & Wall-Clock Deadline Refs/State
   const answersRef = useRef<Record<string, string>>({});
@@ -1187,6 +1188,19 @@ export default function EventExamRoom() {
     }
   };
 
+  const handleDownloadExamAudio = async () => {
+    if (!resultRecord || downloadingPdfType) return;
+    try {
+      setDownloadingPdfType('audio');
+      await downloadExamAudioFile(resultRecord);
+    } catch (err: any) {
+      const msg = await extractPdfDownloadError(err, 'Không thể tải tệp âm thanh (Audio) lúc này.');
+      setNoticeMsg(msg);
+    } finally {
+      setDownloadingPdfType(null);
+    }
+  };
+
   // --- RENDER 1: LOADING HOẶC LỖI ---
   if (loading && !examData) {
     return (
@@ -1273,30 +1287,37 @@ export default function EventExamRoom() {
 
             {resultRecord.allowReview && (
               <div className="space-y-3 pt-2">
-                <div
-                  className={`grid grid-cols-1 ${
-                    resultRecord.reviewDetails && resultRecord.reviewDetails.length > 0
-                      ? 'sm:grid-cols-3'
-                      : ''
-                  } gap-2`}
-                >
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     disabled={downloadingPdfType !== null}
                     onClick={handleDownloadExamPaperPdf}
-                    className="py-2.5 px-4 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-300 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs disabled:opacity-60"
+                    className="flex-1 min-w-[160px] py-2.5 px-4 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-300 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs disabled:opacity-60"
                     title="Tải file PDF đề thi (không bao gồm đáp án)"
                   >
                     <span>📘</span>
                     <span>{downloadingPdfType === 'exam' ? 'Đang tải Đề Thi...' : 'Tải Đề Thi (PDF)'}</span>
                   </button>
+                  {(['LISTENING', 'BOTH'].includes((resultRecord.skillType || '').toUpperCase()) ||
+                    Boolean(resultRecord.audioUrl?.trim())) && (
+                    <button
+                      type="button"
+                      disabled={downloadingPdfType !== null}
+                      onClick={handleDownloadExamAudio}
+                      className="flex-1 min-w-[160px] py-2.5 px-4 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-300 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs disabled:opacity-60"
+                      title="Tải file Audio đề thi Listening (MP3)"
+                    >
+                      <span>🎧</span>
+                      <span>{downloadingPdfType === 'audio' ? 'Đang tải Audio...' : 'Tải Audio (MP3)'}</span>
+                    </button>
+                  )}
                   {resultRecord.reviewDetails && resultRecord.reviewDetails.length > 0 && (
                     <>
                       <button
                         type="button"
                         disabled={downloadingPdfType !== null}
                         onClick={handleDownloadAnswerSheetPdf}
-                        className="py-2.5 px-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs disabled:opacity-60"
+                        className="flex-1 min-w-[160px] py-2.5 px-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs disabled:opacity-60"
                         title="Tải file PDF phiếu đáp án và bài làm của bạn"
                       >
                         <span>📄</span>
@@ -1305,7 +1326,7 @@ export default function EventExamRoom() {
                       <button
                         type="button"
                         onClick={() => exportAnswerSheetCsv(resultRecord)}
-                        className="py-2.5 px-4 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-300 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                        className="flex-1 min-w-[160px] py-2.5 px-4 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-300 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
                         title="Tải bảng đối chiếu ra file CSV mở bằng Excel"
                       >
                         <span>📊</span> Tải File Excel (CSV)

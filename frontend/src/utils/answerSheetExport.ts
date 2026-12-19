@@ -74,19 +74,89 @@ export async function extractPdfDownloadError(err: any, fallback: string): Promi
 }
 
 /**
- * Kích hoạt tải file Blob xuống máy người dùng
+ * Kích hoạt tải file Blob bất kỳ xuống máy người dùng (giữ nguyên tên/đuôi file, Safari-safe)
  */
-export function triggerBlobDownload(blob: Blob, filename: string): void {
-  const safeName = filename.toLowerCase().endsWith('.pdf') ? filename : `${filename}.pdf`;
+export function triggerFileDownload(blob: Blob, filename: string): void {
   const link = document.createElement('a');
   const url = URL.createObjectURL(blob);
   link.href = url;
-  link.download = safeName;
+  link.download = filename;
   link.style.display = 'none';
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+/**
+ * Kích hoạt tải file Blob PDF xuống máy người dùng
+ */
+export function triggerBlobDownload(blob: Blob, filename: string): void {
+  const safeName = filename.toLowerCase().endsWith('.pdf') ? filename : `${filename}.pdf`;
+  triggerFileDownload(blob, safeName);
+}
+
+/**
+ * Suy luận phần mở rộng audio từ đường dẫn tĩnh hoặc MIME type
+ */
+function inferAudioExtension(mimeType?: string, url?: string): string {
+  if (url) {
+    const pathOnly = url.split(/[?#]/, 1)[0].toLowerCase();
+    const known = ['.mp3', '.wav', '.m4a', '.ogg', '.aac', '.flac'];
+    const matched = known.find((ext) => pathOnly.endsWith(ext));
+    if (matched) return matched;
+  }
+  const cleanMime = (mimeType || '').split(';', 1)[0].trim().toLowerCase();
+  if (cleanMime === 'audio/wav' || cleanMime === 'audio/x-wav') return '.wav';
+  if (cleanMime === 'audio/mp4' || cleanMime === 'audio/x-m4a') return '.m4a';
+  if (cleanMime === 'audio/ogg') return '.ogg';
+  if (cleanMime === 'audio/aac') return '.aac';
+  if (cleanMime === 'audio/flac') return '.flac';
+  return '.mp3';
+}
+
+/**
+ * Trích xuất trường message từ chuỗi JSON lỗi (trả về null nếu không phải JSON hợp lệ)
+ */
+function extractJsonErrorMessage(text: string): string | null {
+  try {
+    const parsed = JSON.parse(text);
+    return typeof parsed?.message === 'string' && parsed.message.trim() ? parsed.message : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Kiểm tra Blob âm thanh hợp lệ (không rỗng, không phải JSON/HTML lỗi)
+ */
+async function assertAudioBlob(blob: Blob): Promise<void> {
+  if (!(blob instanceof Blob) || blob.size === 0) {
+    throw new Error('Tệp âm thanh nhận được bị rỗng hoặc không hợp lệ.');
+  }
+  const cleanMime = (blob.type || '').split(';', 1)[0].trim().toLowerCase();
+  if (cleanMime === 'application/json' || cleanMime === 'text/html') {
+    const text = await blob.slice(0, 2048).text();
+    if (cleanMime === 'application/json' || text.trim().startsWith('{')) {
+      const msg = extractJsonErrorMessage(text);
+      if (msg) {
+        throw new Error(msg);
+      }
+    }
+    throw new Error('Nội dung tải về không phải tệp âm thanh hợp lệ.');
+  }
+  const head = (await blob.slice(0, 256).text()).trim();
+  const lowerHead = head.toLowerCase();
+  if (lowerHead.startsWith('<!doctype html') || lowerHead.startsWith('<html')) {
+    throw new Error('Nội dung tải về không phải tệp âm thanh hợp lệ.');
+  }
+  if (head.startsWith('{')) {
+    const text = await blob.slice(0, 2048).text();
+    const msg = extractJsonErrorMessage(text);
+    if (msg) {
+      throw new Error(msg);
+    }
+  }
 }
 
 /**
@@ -121,6 +191,32 @@ export async function downloadExamPaperPdfFile(result: ExamSubmissionResult): Pr
   const blob = await bookingService.downloadExamPaperPdf(result.registrationId);
   await assertPdfBlob(blob);
   triggerBlobDownload(blob, filename);
+}
+
+/**
+ * Tải trực tiếp file Audio đề thi Listening (static public path hoặc Backend streaming proxy)
+ */
+export async function downloadExamAudioFile(result: ExamSubmissionResult): Promise<void> {
+  const rawAudioUrl = (result.audioUrl || '').trim();
+  const slug = sanitizePdfFilename(result.eventTitle || `event_${result.eventId}`);
+  const baseName = `Audio_${slug}`;
+
+  if (rawAudioUrl.startsWith('/') && !rawAudioUrl.startsWith('//')) {
+    const res = await fetch(rawAudioUrl);
+    if (!res.ok) {
+      throw new Error('Không thể tải tệp âm thanh đề thi từ máy chủ.');
+    }
+    const blob = await res.blob();
+    await assertAudioBlob(blob);
+    const ext = inferAudioExtension(blob.type, rawAudioUrl);
+    triggerFileDownload(blob, `${baseName}${ext}`);
+    return;
+  }
+
+  const blob = await bookingService.downloadExamAudio(result.registrationId);
+  await assertAudioBlob(blob);
+  const ext = inferAudioExtension(blob.type);
+  triggerFileDownload(blob, `${baseName}${ext}`);
 }
 
 /**

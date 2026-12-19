@@ -4,7 +4,9 @@ import com.ielts.lms.booking.service.AudioProxyService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -71,5 +73,91 @@ public class AudioProxyServiceTest {
 
         ResponseEntity<Resource> badRangeResp = audioProxyService.proxyAudioStream("https://8.8.8.8/audio.mp3", "bytes=abc-def");
         assertEquals(HttpStatus.BAD_REQUEST, badRangeResp.getStatusCode());
+    }
+
+    @Test
+    @DisplayName("4. Proxy overload attachment=true vẫn giữ nguyên bảo vệ SSRF")
+    void testProxyAudioStreamAttachmentRejectsSsrfUrls() {
+        ResponseEntity<Resource> loopbackResp = audioProxyService.proxyAudioStream(
+                "http://127.0.0.1/secret.mp3", null, true, "Audio_Test");
+        assertEquals(HttpStatus.BAD_REQUEST, loopbackResp.getStatusCode());
+
+        ResponseEntity<Resource> privateIpResp = audioProxyService.proxyAudioStream(
+                "http://192.168.1.10/secret.mp3", null, true, "Audio_Test");
+        assertEquals(HttpStatus.BAD_REQUEST, privateIpResp.getStatusCode());
+
+        ResponseEntity<Resource> metadataResp = audioProxyService.proxyAudioStream(
+                "http://169.254.169.254/latest/meta-data", null, true, "Audio_Test");
+        assertEquals(HttpStatus.BAD_REQUEST, metadataResp.getStatusCode());
+
+        ResponseEntity<Resource> fileResp = audioProxyService.proxyAudioStream(
+                "file:///etc/passwd", null, true, "Audio_Test");
+        assertEquals(HttpStatus.BAD_REQUEST, fileResp.getStatusCode());
+    }
+
+    @Test
+    @DisplayName("5. Sanitize tên file audio an toàn trước CRLF, dấu ngoặc, path traversal, tiếng Việt và ánh xạ MIME extension")
+    void testSanitizeAndResolveAttachmentFilename() {
+        assertEquals("Audio_IELTS", audioProxyService.sanitizeAudioFilename(null));
+        assertEquals("Audio_IELTS", audioProxyService.sanitizeAudioFilename("   "));
+        assertEquals("Audio_IELTS", audioProxyService.sanitizeAudioFilename("... ___ ..."));
+
+        String crlfAndQuote = "Audio\r\nSet-Cookie: evil=1\"test";
+        String sanitizedCrlf = audioProxyService.sanitizeAudioFilename(crlfAndQuote);
+        assertFalse(sanitizedCrlf.contains("\r"));
+        assertFalse(sanitizedCrlf.contains("\n"));
+        assertFalse(sanitizedCrlf.contains("\""));
+        assertEquals("Audio_Set-Cookie_evil_1_test", sanitizedCrlf);
+
+        String traversal = "../../etc\\passwd";
+        String sanitizedTraversal = audioProxyService.sanitizeAudioFilename(traversal);
+        assertFalse(sanitizedTraversal.contains(".."));
+        assertFalse(sanitizedTraversal.contains("/"));
+        assertFalse(sanitizedTraversal.contains("\\"));
+        assertEquals("etc_passwd", sanitizedTraversal);
+
+        assertEquals(
+                "De_thi_Listening_Thang_12.mp3",
+                audioProxyService.resolveAttachmentFilename("Đề thi Listening Tháng 12", MediaType.parseMediaType("audio/mpeg"))
+        );
+        assertEquals("Audio_IELTS.mp3", audioProxyService.resolveAttachmentFilename(null, MediaType.parseMediaType("audio/mpeg")));
+        assertEquals("Audio_IELTS.mp3", audioProxyService.resolveAttachmentFilename("  ", null));
+        assertEquals("Test.wav", audioProxyService.resolveAttachmentFilename("Test", MediaType.parseMediaType("audio/wav")));
+        assertEquals("Test.wav", audioProxyService.resolveAttachmentFilename("Test", MediaType.parseMediaType("audio/x-wav")));
+        assertEquals("Test.m4a", audioProxyService.resolveAttachmentFilename("Test", MediaType.parseMediaType("audio/mp4")));
+        assertEquals("Test.m4a", audioProxyService.resolveAttachmentFilename("Test", MediaType.parseMediaType("audio/x-m4a")));
+        assertEquals("Test.ogg", audioProxyService.resolveAttachmentFilename("Test", MediaType.parseMediaType("audio/ogg")));
+        assertEquals("Test.aac", audioProxyService.resolveAttachmentFilename("Test", MediaType.parseMediaType("audio/aac")));
+        assertEquals("Test.flac", audioProxyService.resolveAttachmentFilename("Test", MediaType.parseMediaType("audio/flac")));
+        assertEquals("Existing.m4a", audioProxyService.resolveAttachmentFilename("Existing.m4a", MediaType.parseMediaType("audio/mpeg")));
+    }
+
+    @Test
+    @DisplayName("6. Header builder thiết lập Cache-Control: no-store và Content-Disposition: attachment cho chế độ tải về")
+    void testApplyAudioResponseHeadersAttachmentAndInline() {
+        HttpHeaders attachmentHeaders = new HttpHeaders();
+        audioProxyService.applyAudioResponseHeaders(
+                attachmentHeaders,
+                MediaType.parseMediaType("audio/mpeg"),
+                true,
+                "Đề thi\r\n\"Listening\""
+        );
+        assertEquals("audio/mpeg", String.valueOf(attachmentHeaders.getContentType()));
+        assertEquals("bytes", attachmentHeaders.getFirst("Accept-Ranges"));
+        assertEquals("no-store", attachmentHeaders.getCacheControl());
+        assertEquals(
+                "attachment; filename=\"De_thi_Listening.mp3\"",
+                attachmentHeaders.getFirst(HttpHeaders.CONTENT_DISPOSITION)
+        );
+
+        HttpHeaders inlineHeaders = new HttpHeaders();
+        audioProxyService.applyAudioResponseHeaders(
+                inlineHeaders,
+                MediaType.parseMediaType("audio/mpeg"),
+                false,
+                "Ignored"
+        );
+        assertEquals("max-age=3600, public", inlineHeaders.getCacheControl());
+        assertEquals("inline", inlineHeaders.getFirst(HttpHeaders.CONTENT_DISPOSITION));
     }
 }
