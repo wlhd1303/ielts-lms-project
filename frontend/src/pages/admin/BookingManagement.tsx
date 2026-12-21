@@ -9,6 +9,21 @@ import {
 import EventExamConfigModal from './EventExamConfigModal';
 import StudentExamDetailModal from './StudentExamDetailModal';
 import EventLeaderboardModal from '../../components/booking/EventLeaderboardModal';
+import ExamEventsSection from '../../components/admin/exam/ExamEventsSection';
+import OnlineExamScoreboardSection from '../../components/admin/exam/OnlineExamScoreboardSection';
+import {
+  AlertTriangleIcon,
+  BarChartIcon,
+  CalendarIcon,
+  ChatIcon,
+  ClockIcon,
+  CloseIcon,
+  PencilIcon,
+  PlusIcon,
+  RotateCcwIcon,
+  TrophyIcon,
+  UsersIcon,
+} from '../../components/admin/exam/ExamIcons';
 import { exportAnswerSheetPdf, exportAnswerSheetCsv } from '../../utils/answerSheetExport';
 
 export default function BookingManagement() {
@@ -720,18 +735,7 @@ export default function BookingManagement() {
     }
   };
 
-  // Bộ lọc danh sách kỳ thi Admin
-  const filteredAdminEvents = useMemo(() => {
-    return adminEvents.filter((ev) => {
-      const isPub = ev.isPublished === true;
-      const isOpen = ev.status === 'OPEN';
-      if (eventPublishFilter === 'PUBLISHED') return isPub && isOpen;
-      if (eventPublishFilter === 'DRAFT') return !isPub;
-      if (eventPublishFilter === 'CLOSED') return ev.status === 'CLOSED' || ev.status === 'COMPLETED';
-      return true;
-    });
-  }, [adminEvents, eventPublishFilter]);
-
+  // Bộ lọc danh sách kỳ thi Admin (lọc chi tiết được xử lý trong ExamEventsSection)
   const handleDeleteEvent = async (eventId: number, title: string) => {
     if (!window.confirm(`Bạn có chắc chắn muốn xóa kỳ thi "${title}" không? Toàn bộ ca thi và danh sách thí sinh đăng ký sẽ bị xóa.`)) {
       return;
@@ -878,41 +882,61 @@ export default function BookingManagement() {
       )}
 
       {/* Header Điều Khiển Admin */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
-        <div>
-          <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-            <span>📅</span> Quản Lý Đặt Lịch & Thi Thử IELTS
+      <div className="editorial-scope flex flex-col xl:flex-row xl:items-center justify-between gap-4 editorial-paper p-5 rounded-3xl border shadow-[0_1px_2px_rgba(22,36,61,0.03)]">
+        <div className="space-y-0.5">
+          <h3 className="font-editorial text-xl font-bold text-[#16243D] flex items-center gap-2.5 tracking-tight">
+            <span className="w-9 h-9 rounded-xl bg-[#16243D] text-[#FAF8F4] flex items-center justify-center shrink-0">
+              <CalendarIcon className="w-4 h-4" />
+            </span>
+            <span>Quản Lý Đặt Lịch & Thi Thử IELTS</span>
           </h3>
-          <p className="text-xs font-semibold text-slate-500 mt-1">
-            Duyệt ca hỗ trợ 30p, gán trợ giảng, tạo đợt thi thử và chấm điểm thí sinh
+          <p className="text-xs font-medium text-[#646B78] pl-11.5">
+            Duyệt ca hỗ trợ 30p, gán trợ giảng, điều hành đợt thi thử và sổ điểm thí sinh
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="flex bg-slate-100 p-1 rounded-xl">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="flex bg-[#F3EFE7] border border-[#E5DFD3] p-1 rounded-xl overflow-x-auto max-w-full">
             <button
               onClick={() => setActiveSection('support')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                activeSection === 'support' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
+                activeSection === 'support'
+                  ? 'bg-white text-[#16243D] shadow-[0_1px_3px_rgba(22,36,61,0.1)] border border-[#E5DFD3]'
+                  : 'text-[#5C6470] hover:text-[#16243D] border border-transparent'
               }`}
             >
-              💬 Ca Hỗ Trợ 1-1 ({adminBookings.length})
+              <ChatIcon className="w-3.5 h-3.5" />
+              <span>Ca Hỗ Trợ 1-1</span>
+              <span className="font-tabular text-[10px] text-[#8A909B]">({adminBookings.length})</span>
             </button>
             <button
               onClick={() => setActiveSection('ta_schedule')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                activeSection === 'ta_schedule' ? 'bg-white text-emerald-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
+                activeSection === 'ta_schedule'
+                  ? 'bg-white text-[#146C53] shadow-[0_1px_3px_rgba(22,36,61,0.1)] border border-[#E5DFD3]'
+                  : 'text-[#5C6470] hover:text-[#146C53] border border-transparent'
               }`}
             >
-              📅 Lịch Rảnh Trợ Giảng
+              <CalendarIcon className="w-3.5 h-3.5" />
+              <span>Lịch Rảnh TA</span>
             </button>
             <button
               onClick={() => setActiveSection('events')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                activeSection === 'events' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
+                activeSection === 'events'
+                  ? 'bg-[#16243D] text-[#FAF8F4] shadow-[0_4px_10px_-4px_rgba(22,36,61,0.5)] border border-[#16243D]'
+                  : 'text-[#5C6470] hover:text-[#16243D] border border-transparent'
               }`}
             >
-              🏆 Kỳ Thi Thử ({adminEvents.length})
+              <TrophyIcon className="w-3.5 h-3.5" />
+              <span>Kỳ Thi Thử</span>
+              <span
+                className={`font-tabular text-[10px] ${
+                  activeSection === 'events' ? 'text-[#E3B86A]' : 'text-[#8A909B]'
+                }`}
+              >
+                ({adminEvents.length})
+              </span>
             </button>
             <button
               onClick={() => {
@@ -922,11 +946,14 @@ export default function BookingManagement() {
                   setSelectedExamEventId(onlineEv.id);
                 }
               }}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                activeSection === 'online_exam' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
+                activeSection === 'online_exam'
+                  ? 'bg-[#16243D] text-[#FAF8F4] shadow-[0_4px_10px_-4px_rgba(22,36,61,0.5)] border border-[#16243D]'
+                  : 'text-[#5C6470] hover:text-[#16243D] border border-transparent'
               }`}
             >
-              🎯 Thi Online & Bảng Điểm
+              <BarChartIcon className="w-3.5 h-3.5" />
+              <span>Thi Online & Bảng Điểm</span>
             </button>
           </div>
 
@@ -937,20 +964,12 @@ export default function BookingManagement() {
                   setSlotDate(selectedWeekStart);
                   setShowAddSlotModal(true);
                 }}
-                className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer flex items-center gap-1.5"
+                className="px-3.5 py-2 bg-[#146C53] hover:bg-[#115945] text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer inline-flex items-center gap-1.5"
               >
-                <span>➕</span> Mở Ca Rảnh
+                <PlusIcon className="w-3.5 h-3.5" />
+                <span>Mở Ca Rảnh</span>
               </button>
             </div>
-          )}
-
-          {activeSection === 'events' && (
-            <button
-              onClick={() => setShowCreateEventModal(true)}
-              className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer flex items-center gap-1.5"
-            >
-              <span>➕</span> Tạo Kỳ Thi Mới
-            </button>
           )}
         </div>
       </div>
@@ -1748,455 +1767,55 @@ export default function BookingManagement() {
 
       {/* SECTION 2: QUẢN LÝ CÁC KỲ THI THỬ & CA THI */}
       {activeSection === 'events' && (
-        <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-5">
-          {/* Header & Tabs Lọc Trạng Thái Công Khai */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
-            <div className="flex items-center gap-1.5 p-1 bg-slate-100/90 rounded-xl overflow-x-auto max-w-full">
-              <button
-                type="button"
-                onClick={() => setEventPublishFilter('ALL')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                  eventPublishFilter === 'ALL' ? 'bg-white text-blue-600 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Tất cả ({adminEvents.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setEventPublishFilter('PUBLISHED')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1 ${
-                  eventPublishFilter === 'PUBLISHED' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <span>🟢</span> Đang công khai ({adminEvents.filter((e) => e.isPublished && e.status === 'OPEN').length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setEventPublishFilter('DRAFT')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1 ${
-                  eventPublishFilter === 'DRAFT' ? 'bg-white text-amber-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <span>🔒</span> Bản nháp / Tạm ẩn ({adminEvents.filter((e) => !e.isPublished).length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setEventPublishFilter('CLOSED')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1 ${
-                  eventPublishFilter === 'CLOSED' ? 'bg-white text-slate-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <span>🏁</span> Đã kết thúc ({adminEvents.filter((e) => e.status === 'CLOSED' || e.status === 'COMPLETED').length})
-              </button>
-            </div>
-
-            <button
-              onClick={() => {
-                setNewEventIsPublished(true);
-                setShowCreateEventModal(true);
-              }}
-              className="px-3.5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
-            >
-              <span>➕</span> Tạo Kỳ Thi Mới
-            </button>
-          </div>
-
-          {filteredAdminEvents.length === 0 ? (
-            <div className="p-12 text-center text-slate-400 font-bold text-xs bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
-              Không có kỳ thi nào phù hợp với bộ lọc đã chọn.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredAdminEvents.map((ev) => (
-                <div key={ev.id} className="p-5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3 hover:border-slate-300 transition-all shadow-2xs">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
-                          ev.isPublished
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                            : 'bg-amber-50 text-amber-800 border-amber-300'
-                        }`}>
-                          {ev.isPublished ? '🟢 Đang công khai' : '🔒 Bản nháp (Đang ẩn)'}
-                        </span>
-                        <span className={`text-[10px] font-black px-2 py-0.5 rounded ${
-                          ev.status === 'OPEN' ? 'bg-emerald-100 text-emerald-700' :
-                          ev.status === 'COMPLETED' ? 'bg-blue-100 text-blue-700' : 'bg-slate-200 text-slate-600'
-                        }`}>
-                          {ev.status || 'OPEN'}
-                        </span>
-                        <span className={`text-[10px] font-black px-2 py-0.5 rounded ${
-                          ev.examFormat === 'ONLINE' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'
-                        }`}>
-                          {ev.examFormat === 'ONLINE' ? `💻 ONLINE (${ev.skillType || 'READING'})` : '🏛️ OFFLINE'}
-                        </span>
-                      </div>
-
-                      <h5 className="font-black text-slate-900 text-sm leading-snug">{ev.title}</h5>
-                      <span className="text-[10px] font-black px-2 py-0.5 rounded bg-white text-slate-700 border mt-1 inline-block">
-                        📅 Ngày thi: {ev.eventDate}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-col items-end gap-1.5 shrink-0">
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => handleTogglePublishEvent(ev)}
-                          disabled={togglingPublishEventId === ev.id}
-                          className={`px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-all cursor-pointer flex items-center gap-1 shadow-2xs ${
-                            ev.isPublished
-                              ? 'text-amber-800 bg-amber-50 hover:bg-amber-100 border-amber-200'
-                              : 'text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border-emerald-300'
-                          }`}
-                          title={ev.isPublished ? 'Tạm ẩn kỳ thi (chuyển sang Bản nháp)' : 'Công khai kỳ thi cho học viên'}
-                        >
-                          {togglingPublishEventId === ev.id ? '...' : ev.isPublished ? '🔒 Tạm Ẩn' : '👁️ Công Khai'}
-                        </button>
-                        <button
-                          onClick={() => handleDuplicateEvent(ev)}
-                          disabled={duplicatingEventId === ev.id}
-                          className="px-2.5 py-1 text-[11px] font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
-                          title="Nhân bản (sao chép) kỳ thi này sang bản nháp mới"
-                        >
-                          {duplicatingEventId === ev.id ? '...' : '📋 Nhân Bản'}
-                        </button>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        {ev.examFormat === 'ONLINE' && (
-                          <>
-                            <button
-                              onClick={() => {
-                                setSelectedLeaderboardEvent(ev);
-                                setShowLeaderboardModal(true);
-                              }}
-                              className="px-2.5 py-1 text-[11px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200/80 rounded-lg transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
-                              title="Xem & điều hành Bảng Xếp Hạng đợt thi"
-                            >
-                              🏆 BXH
-                            </button>
-                            <button
-                              onClick={() => setConfigExamEvent(ev)}
-                              className="px-2.5 py-1 text-[11px] font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/60 rounded-lg transition-colors cursor-pointer"
-                              title="Upload đề thi & bảng đáp án"
-                            >
-                              📝 Soạn Đề
-                            </button>
-                          </>
-                        )}
-                        <button
-                          onClick={() => handleOpenEditEvent(ev)}
-                          className="px-2.5 py-1 text-[11px] font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 border border-blue-200/60 rounded-lg transition-colors cursor-pointer"
-                          title="Chỉnh sửa thông tin kỳ thi"
-                        >
-                          ✏️ Sửa
-                        </button>
-                        <button
-                          onClick={() => handleDeleteEvent(ev.id, ev.title)}
-                          className="px-2.5 py-1 text-[11px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/60 rounded-lg transition-colors cursor-pointer"
-                          title="Xóa kỳ thi này"
-                        >
-                          🗑️ Xóa
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                <p className="text-xs text-slate-500 font-medium">{ev.location}</p>
-
-                <div className="space-y-1.5 pt-2">
-                  <p className="text-[10px] font-black uppercase text-slate-400">Danh sách các ca thi:</p>
-                  {ev.shifts &&
-                    ev.shifts.map((sh) => (
-                      <div
-                        key={sh.id}
-                        className="bg-white p-2.5 rounded-xl border border-slate-200 flex items-center justify-between text-xs"
-                      >
-                        <div>
-                          <span className="font-bold text-slate-800">{sh.shiftName}</span>
-                          <span className="text-slate-400 text-[10px] ml-2">
-                            ({sh.startTime} - {sh.endTime})
-                          </span>
-                        </div>
-                        <button
-                          onClick={() => handleViewShiftStudents(sh)}
-                          className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer"
-                        >
-                          Xem thí sinh ({sh.currentRegistered}/{sh.maxCapacity}) →
-                        </button>
-                      </div>
-                    ))}
-                </div>
-              </div>
-            ))}
-          </div>
-          )}
-        </div>
+        <ExamEventsSection
+          adminEvents={adminEvents}
+          eventPublishFilter={eventPublishFilter}
+          onChangePublishFilter={setEventPublishFilter}
+          togglingPublishEventId={togglingPublishEventId}
+          duplicatingEventId={duplicatingEventId}
+          onCreateNew={() => {
+            setNewEventIsPublished(true);
+            setShowCreateEventModal(true);
+          }}
+          onTogglePublish={handleTogglePublishEvent}
+          onDuplicate={handleDuplicateEvent}
+          onOpenLeaderboard={(ev) => {
+            setSelectedLeaderboardEvent(ev);
+            setShowLeaderboardModal(true);
+          }}
+          onOpenExamConfig={(ev) => setConfigExamEvent(ev)}
+          onOpenEdit={handleOpenEditEvent}
+          onDelete={handleDeleteEvent}
+          onViewShiftStudents={handleViewShiftStudents}
+          onJumpToScoreboard={(eventId) => {
+            setSelectedExamEventId(eventId);
+            setActiveSection('online_exam');
+          }}
+        />
       )}
 
       {/* SECTION 3: QUẢN LÝ THI ONLINE & BẢNG ĐIỂM */}
       {activeSection === 'online_exam' && (
-        <div className="space-y-6">
-          {/* Thanh chọn đợt thi Online & Action Soạn đề */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                Bước 1: Chọn Kỳ Thi Online
-              </span>
-              <div className="flex items-center gap-3">
-                <select
-                  value={selectedExamEventId}
-                  onChange={(e) => setSelectedExamEventId(Number(e.target.value))}
-                  className="p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-blue-600 w-72"
-                >
-                  <option value="" disabled>-- Chọn Kỳ Thi Online --</option>
-                  {adminEvents.map((ev) => (
-                    <option key={ev.id} value={ev.id}>
-                      {ev.title} ({ev.examFormat || 'OFFLINE'} - {ev.eventDate})
-                    </option>
-                  ))}
-                </select>
-
-                <button
-                  onClick={() => selectedExamEventId && fetchOnlineRegistrations(Number(selectedExamEventId))}
-                  className="p-2.5 text-slate-500 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 rounded-xl text-xs font-bold transition-colors cursor-pointer"
-                  title="Tải lại bảng điểm"
-                >
-                  🔄
-                </button>
-              </div>
-            </div>
-
-            {selectedExamEventId && (() => {
-              const currentEv = adminEvents.find((e) => e.id === Number(selectedExamEventId));
-              return (
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  {currentEv && (
-                    <>
-                      <button
-                        onClick={() => handleOpenEditEvent(currentEv)}
-                        className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold border border-slate-200 transition-all active:scale-95 cursor-pointer flex items-center gap-1.5"
-                        title="Đổi ngày thi, thời gian các ca thi hoặc thông tin kỳ thi"
-                      >
-                        <span>📅</span>
-                        <span>Đổi Ngày & Giờ Thi</span>
-                      </button>
-
-                      <button
-                        onClick={() => {
-                          setSelectedLeaderboardEvent(currentEv);
-                          setShowLeaderboardModal(true);
-                        }}
-                        className="px-4 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white rounded-xl text-xs font-black shadow-md shadow-amber-500/20 transition-all active:scale-95 cursor-pointer flex items-center gap-1.5"
-                      >
-                        <span>🏆</span>
-                        <span>Điều Hành Bảng Xếp Hạng</span>
-                      </button>
-
-                      <button
-                        onClick={() => setConfigExamEvent(currentEv)}
-                        className="px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-black shadow-md shadow-blue-600/20 transition-all active:scale-95 cursor-pointer flex items-center gap-2"
-                      >
-                        <span>📝</span>
-                        <span>Soạn / Cấu Hình Đề Thi</span>
-                      </button>
-                    </>
-                  )}
-                </div>
-              );
-            })()}
-          </div>
-
-          {/* Chi tiết sự kiện & Bảng điểm thí sinh */}
-          {selectedExamEventId ? (() => {
-            const currentEv = adminEvents.find((e) => e.id === Number(selectedExamEventId));
-            const submittedCount = onlineRegistrations.filter((r) => r.status === 'ATTENDED' || r.status === 'SUBMITTED' || r.examSubmittedAt).length;
-            const inProgressCount = onlineRegistrations.filter((r) => r.status === 'IN_PROGRESS').length;
-            const averageScore = submittedCount > 0
-              ? (onlineRegistrations.reduce((acc, r) => acc + (r.overallScore || 0), 0) / submittedCount).toFixed(1)
-              : '0.0';
-
-            return (
-              <div className="space-y-4">
-                {/* Thống kê nhanh */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
-                    <span className="text-[10px] font-bold uppercase text-slate-400">Tổng thí sinh đăng ký</span>
-                    <p className="text-2xl font-black text-slate-900 mt-1">{onlineRegistrations.length}</p>
-                  </div>
-                  <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
-                    <span className="text-[10px] font-bold uppercase text-amber-500">Đang làm bài</span>
-                    <p className="text-2xl font-black text-amber-600 mt-1">{inProgressCount}</p>
-                  </div>
-                  <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
-                    <span className="text-[10px] font-bold uppercase text-emerald-500">Đã nộp bài</span>
-                    <p className="text-2xl font-black text-emerald-600 mt-1">{submittedCount}</p>
-                  </div>
-                  <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
-                    <span className="text-[10px] font-bold uppercase text-blue-500">Điểm trung bình (Overall)</span>
-                    <p className="text-2xl font-black text-blue-600 mt-1">{averageScore}</p>
-                  </div>
-                </div>
-
-                {/* Bảng danh sách thí sinh */}
-                <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                        <span>🎓</span> Bảng Điểm Thí Sinh Thi Online ({onlineRegistrations.length})
-                      </h4>
-                      <p className="text-[11px] text-slate-400 font-medium mt-0.5">
-                        Theo dõi tiến độ, số câu đúng và Band Score quy đổi của từng học viên
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-50 text-slate-400 uppercase text-[10px] font-black border-b">
-                        <tr>
-                          <th className="p-3">Thí sinh</th>
-                          <th className="p-3">Ca thi</th>
-                          <th className="p-3">Trạng thái</th>
-                          <th className="p-3 text-center">Listening Band</th>
-                          <th className="p-3 text-center">Reading Band</th>
-                          <th className="p-3 text-center">Overall</th>
-                          <th className="p-3">Thời gian nộp</th>
-                          <th className="p-3 text-right">Hành động</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {loadingOnlineRegistrations ? (
-                          <tr>
-                            <td colSpan={8} className="p-8 text-center text-slate-400 font-bold">
-                              Đang tải dữ liệu thí sinh...
-                            </td>
-                          </tr>
-                        ) : onlineRegistrations.length === 0 ? (
-                          <tr>
-                            <td colSpan={8} className="p-8 text-center text-slate-400 italic">
-                              Chưa có thí sinh nào đăng ký tham gia kỳ thi này.
-                            </td>
-                          </tr>
-                        ) : (
-                          onlineRegistrations.map((reg) => (
-                            <tr key={reg.id} className="hover:bg-slate-50/70 transition-colors">
-                              <td className="p-3">
-                                <span className="font-black text-slate-900 block">{reg.fullName}</span>
-                                <span className="text-[11px] text-slate-400">{reg.email || reg.phone || '(Không có liên hệ)'}</span>
-                              </td>
-                              <td className="p-3">
-                                <span className="font-bold text-slate-700">{reg.shift?.shiftName}</span>
-                                <span className="text-[10px] text-slate-400 block">
-                                  {reg.shift?.startTime} - {reg.shift?.endTime}
-                                </span>
-                              </td>
-                              <td className="p-3">
-                                <span
-                                  className={`px-2.5 py-1 rounded-md text-[10px] font-black ${
-                                    reg.status === 'ATTENDED' || reg.status === 'SUBMITTED'
-                                      ? 'bg-emerald-100 text-emerald-800'
-                                      : reg.status === 'IN_PROGRESS'
-                                      ? 'bg-amber-100 text-amber-800 animate-pulse'
-                                      : reg.status === 'CANCELLED'
-                                      ? 'bg-rose-100 text-rose-700'
-                                      : 'bg-slate-100 text-slate-600'
-                                  }`}
-                                >
-                                  {reg.status === 'ATTENDED' || reg.status === 'SUBMITTED'
-                                    ? '✓ ĐÃ NỘP BÀI'
-                                    : reg.status === 'IN_PROGRESS'
-                                    ? '⏳ ĐANG LÀM BÀI'
-                                    : reg.status === 'CANCELLED'
-                                    ? '✕ ĐÃ HỦY'
-                                    : 'CHƯA VÀO'}
-                                </span>
-                              </td>
-                              <td className="p-3 text-center">
-                                {reg.scoreListening !== null && reg.scoreListening !== undefined ? (
-                                  <div>
-                                    <span className="font-black text-emerald-600 text-sm">{reg.scoreListening.toFixed(1)}</span>
-                                    <span className="text-[9px] text-slate-400 block">({reg.listeningCorrectCount || 0}/40)</span>
-                                  </div>
-                                ) : (
-                                  <span className="text-slate-300">-</span>
-                                )}
-                              </td>
-                              <td className="p-3 text-center">
-                                {reg.scoreReading !== null && reg.scoreReading !== undefined ? (
-                                  <div>
-                                    <span className="font-black text-blue-600 text-sm">{reg.scoreReading.toFixed(1)}</span>
-                                    <span className="text-[9px] text-slate-400 block">({reg.readingCorrectCount || 0}/40)</span>
-                                  </div>
-                                ) : (
-                                  <span className="text-slate-300">-</span>
-                                )}
-                              </td>
-                              <td className="p-3 text-center">
-                                {reg.overallScore !== null && reg.overallScore !== undefined ? (
-                                  <span className="px-2 py-0.5 rounded-lg bg-slate-900 text-white font-mono font-black text-xs">
-                                    {reg.overallScore.toFixed(1)}
-                                  </span>
-                                ) : (
-                                  <span className="text-slate-300">-</span>
-                                )}
-                              </td>
-                              <td className="p-3 text-slate-500 text-[11px] font-medium">
-                                {reg.examSubmittedAt ? (
-                                  new Date(reg.examSubmittedAt).toLocaleString('vi-VN', {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                    day: '2-digit',
-                                    month: '2-digit'
-                                  })
-                                ) : (
-                                  <span className="text-slate-300">-</span>
-                                )}
-                              </td>
-                              <td className="p-3 text-right">
-                                <div className="flex items-center justify-end gap-1.5">
-                                  {reg.studentAnswers && (
-                                    <button
-                                      onClick={() => setViewingRegistrationId(reg.id)}
-                                      className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded-lg transition-colors cursor-pointer text-[11px]"
-                                      title="Xem chi tiết 40 câu hỏi và câu trả lời của thí sinh"
-                                    >
-                                      👁️ Xem bài làm
-                                    </button>
-                                  )}
-                                  {reg.status !== 'CANCELLED' && (
-                                    <button
-                                      disabled={resettingRegId === reg.id}
-                                      onClick={() => handleResetStudentRegistration(reg.id, reg.fullName)}
-                                      className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold rounded-lg transition-colors cursor-pointer text-[11px] disabled:opacity-50"
-                                      title="Cho phép thí sinh làm lại bài thi từ đầu (xóa bài dở dang/hết giờ)"
-                                    >
-                                      {resettingRegId === reg.id ? '⏳ Đang reset...' : '🔄 Cho thi lại'}
-                                    </button>
-                                  )}
-                                  <button
-                                    onClick={() => handleOpenScoreStudent(reg)}
-                                    className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg transition-colors cursor-pointer text-[11px]"
-                                    title="Sửa điểm hoặc thêm nhận xét"
-                                  >
-                                    ✏️ Chấm điểm
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            );
-          })() : (
-            <div className="p-12 text-center text-slate-400 text-xs font-bold bg-white rounded-2xl border">
-              Vui lòng chọn một kỳ thi Online để quản lý đề thi và xem bảng điểm.
-            </div>
-          )}
-        </div>
+        <OnlineExamScoreboardSection
+          adminEvents={adminEvents}
+          selectedExamEventId={selectedExamEventId}
+          onSelectExamEventId={(id) => setSelectedExamEventId(id)}
+          registrations={onlineRegistrations}
+          loadingRegistrations={loadingOnlineRegistrations}
+          resettingRegId={resettingRegId}
+          onRefresh={() => {
+            if (selectedExamEventId) fetchOnlineRegistrations(Number(selectedExamEventId));
+          }}
+          onOpenEditEvent={handleOpenEditEvent}
+          onOpenLeaderboard={(ev) => {
+            setSelectedLeaderboardEvent(ev);
+            setShowLeaderboardModal(true);
+          }}
+          onOpenExamConfig={(ev) => setConfigExamEvent(ev)}
+          onViewDetail={(regId) => setViewingRegistrationId(regId)}
+          onResetStudent={handleResetStudentRegistration}
+          onOpenScoreStudent={handleOpenScoreStudent}
+        />
       )}
 
       {/* MODAL 1: CHẤM ĐIỂM & ĐÁNH GIÁ CA HỖ TRỢ */}
@@ -2277,146 +1896,183 @@ export default function BookingManagement() {
         </div>
       )}
 
-      {/* MODAL 2: TẠO SỰ KIỆN THI MỚI */}
+      {/* MODAL 2: TẠO SỰ KIỆN THI MỚI (ACADEMIC EDITORIAL) */}
       {showCreateEventModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="editorial-scope fixed inset-0 z-50 bg-[#16243D]/55 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleCreateEvent}
-            className="bg-white w-full max-w-lg rounded-2xl p-6 shadow-2xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto"
+            className="bg-white w-full max-w-xl rounded-3xl shadow-2xl border border-[#E5DFD3] flex flex-col max-h-[92vh] overflow-hidden animate-scaleUp"
           >
-            <h3 className="text-base font-black text-slate-900">➕ Tạo Kỳ Thi Thử Mới</h3>
+            <div className="px-6 py-4 bg-[#FAF8F4] border-b border-[#EAE4D9] flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <span className="w-9 h-9 rounded-xl bg-[#16243D] text-[#FAF8F4] flex items-center justify-center shrink-0">
+                  <PlusIcon className="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 className="font-editorial text-lg font-bold text-[#16243D] leading-tight">
+                    Tạo Kỳ Thi Thử Mới
+                  </h3>
+                  <p className="text-[11px] text-[#646B78]">
+                    Thiết lập thông tin chung, hình thức thi và khung giờ các ca
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreateEventModal(false)}
+                className="w-8 h-8 rounded-full bg-[#EFEAE0] hover:bg-[#E2DBCD] text-[#5C6470] hover:text-[#16243D] flex items-center justify-center transition-colors cursor-pointer"
+                aria-label="Đóng"
+              >
+                <CloseIcon className="w-4 h-4" />
+              </button>
+            </div>
 
-            <div className="space-y-3 text-xs">
+            <div className="p-6 space-y-4 text-xs overflow-y-auto custom-scrollbar flex-1">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Tên kỳ thi: *</label>
+                <label className="font-bold text-[#16243D] block mb-1.5">Tên kỳ thi *</label>
                 <input
                   type="text"
                   required
                   value={newEventTitle}
                   onChange={(e) => setNewEventTitle(e.target.value)}
                   placeholder="Ví dụ: IELTS Mock Test Tháng 10"
-                  className="w-full border rounded-xl p-2.5 font-bold outline-none"
+                  className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 font-semibold text-[#16243D] outline-none transition-colors"
                 />
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Mô tả kỳ thi:</label>
+                <label className="font-bold text-[#16243D] block mb-1.5">Mô tả kỳ thi</label>
                 <textarea
                   value={newEventDesc}
                   onChange={(e) => setNewEventDesc(e.target.value)}
                   rows={2}
-                  className="w-full border rounded-xl p-2 outline-none"
+                  placeholder="Ghi chú ngắn cho thí sinh trước khi đăng ký..."
+                  className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 text-[#16243D] outline-none transition-colors"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Ngày thi: *</label>
+                  <label className="font-bold text-[#16243D] block mb-1.5">Ngày thi *</label>
                   <input
                     type="date"
                     required
                     value={newEventDate}
                     onChange={(e) => setNewEventDate(e.target.value)}
-                    className="w-full border rounded-xl p-2 font-bold outline-none"
+                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 font-tabular font-semibold text-[#16243D] outline-none"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Địa điểm: *</label>
+                  <label className="font-bold text-[#16243D] block mb-1.5">Địa điểm *</label>
                   <input
                     type="text"
                     required
                     value={newEventLocation}
                     onChange={(e) => setNewEventLocation(e.target.value)}
-                    placeholder="Phòng Lab 2"
-                    className="w-full border rounded-xl p-2 font-bold outline-none"
+                    placeholder="Phòng Lab 2 hoặc Online"
+                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 font-semibold text-[#16243D] outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Hạn chót đăng ký:</label>
+                <label className="font-bold text-[#16243D] block mb-1.5">Hạn chót đăng ký</label>
                 <input
                   type="datetime-local"
                   value={newEventDeadline}
                   onChange={(e) => setNewEventDeadline(e.target.value)}
-                  className="w-full border rounded-xl p-2 font-bold outline-none"
+                  className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 font-tabular font-semibold text-[#16243D] outline-none"
                 />
               </div>
 
-              <div className="flex items-center gap-2.5 p-3 bg-blue-50/70 rounded-xl border border-blue-200">
+              <label
+                htmlFor="newEventIsPublished"
+                className="flex items-center gap-3 p-3.5 bg-[#E9F4F0]/60 rounded-2xl border border-[#CBE2DA] cursor-pointer"
+              >
                 <input
                   type="checkbox"
                   id="newEventIsPublished"
                   checked={newEventIsPublished}
                   onChange={(e) => setNewEventIsPublished(e.target.checked)}
-                  className="w-4 h-4 text-blue-600 rounded cursor-pointer"
+                  className="w-4 h-4 accent-[#146C53] rounded cursor-pointer"
                 />
-                <label htmlFor="newEventIsPublished" className="text-xs font-bold text-slate-800 cursor-pointer">
-                  Công khai kỳ thi ngay lập tức (Bỏ chọn nếu muốn lưu dạng Bản nháp / Tạm ẩn)
-                </label>
-              </div>
+                <span className="text-xs font-semibold text-[#16243D]">
+                  Công khai kỳ thi ngay lập tức{' '}
+                  <span className="text-[#5C6470] font-normal">(Bỏ chọn để lưu dạng Bản nháp)</span>
+                </span>
+              </label>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-blue-50/60 rounded-xl border border-blue-200/70">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 bg-[#FAF8F4] rounded-2xl border border-[#E5DFD3]">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Hình thức:</label>
+                  <label className="font-bold text-[#5C6470] text-[11px] uppercase tracking-wider block mb-1">
+                    Hình thức
+                  </label>
                   <select
                     value={newEventExamFormat}
                     onChange={(e) => setNewEventExamFormat(e.target.value as any)}
-                    className="w-full border rounded-lg p-1.5 bg-white font-bold"
+                    className="w-full border border-[#DED6C6] rounded-xl p-2 bg-white font-bold text-[#16243D] outline-none focus:border-[#16243D]"
                   >
-                    <option value="ONLINE">💻 Online</option>
-                    <option value="OFFLINE">🏛️ Offline</option>
+                    <option value="ONLINE">Online</option>
+                    <option value="OFFLINE">Offline</option>
                   </select>
                 </div>
                 {newEventExamFormat === 'ONLINE' && (
                   <>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Kỹ năng:</label>
+                      <label className="font-bold text-[#5C6470] text-[11px] uppercase tracking-wider block mb-1">
+                        Kỹ năng
+                      </label>
                       <select
                         value={newEventSkillType}
                         onChange={(e) => setNewEventSkillType(e.target.value as any)}
-                        className="w-full border rounded-lg p-1.5 bg-white font-bold text-blue-700"
+                        className="w-full border border-[#DED6C6] rounded-xl p-2 bg-white font-bold text-[#1E4D8C] outline-none focus:border-[#16243D]"
                       >
-                        <option value="READING">📖 Reading</option>
-                        <option value="LISTENING">🎧 Listening</option>
-                        <option value="BOTH">🎯 Cả hai</option>
+                        <option value="READING">Reading</option>
+                        <option value="LISTENING">Listening</option>
+                        <option value="BOTH">Cả hai (2 kỹ năng)</option>
                       </select>
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Thời lượng (p):</label>
+                      <label className="font-bold text-[#5C6470] text-[11px] uppercase tracking-wider block mb-1">
+                        Thời lượng (phút)
+                      </label>
                       <input
                         type="number"
                         min={10}
                         max={180}
                         value={newEventDuration}
                         onChange={(e) => setNewEventDuration(Number(e.target.value))}
-                        className="w-full border rounded-lg p-1.5 bg-white font-mono font-bold"
+                        className="w-full border border-[#DED6C6] rounded-xl p-2 bg-white font-tabular font-bold text-[#16243D] outline-none focus:border-[#16243D]"
                       />
                     </div>
                   </>
                 )}
               </div>
 
-              <div className="pt-2 border-t space-y-2">
-                <div className="flex items-center justify-between">
+              <div className="pt-3 border-t border-[#EAE4D9] space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
                   <div>
-                    <p className="font-black text-slate-900">⏰ Khung giờ các ca thi (Shifts):</p>
-                    <p className="text-[11px] text-slate-500 font-medium">
-                      Học viên được mở đề trong suốt khung giờ ca thi. Các ca trong cùng kỳ thi được tính chung 1 Bảng Xếp Hạng.
+                    <p className="font-bold text-[#16243D] inline-flex items-center gap-1.5">
+                      <ClockIcon className="w-3.5 h-3.5 text-[#B46212]" />
+                      <span>Khung giờ các ca thi (Shifts)</span>
+                    </p>
+                    <p className="text-[11px] text-[#646B78] font-medium mt-0.5">
+                      Học viên được mở đề trong suốt khung giờ ca thi. Các ca cùng kỳ thi tính chung 1 BXH.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setShiftsInput([...shiftsInput, { shiftName: `Ca ${shiftsInput.length + 1}`, startTime: '18:00', endTime: '20:00', maxCapacity: 20 }])}
-                    className="text-xs font-bold text-blue-600 hover:text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 cursor-pointer"
+                    className="text-[11px] font-bold text-[#16243D] hover:bg-[#EFEAE0] bg-[#FAF8F4] px-3 py-1.5 rounded-lg border border-[#DED6C6] cursor-pointer shrink-0 inline-flex items-center gap-1"
                   >
-                    + Thêm ca
+                    <PlusIcon className="w-3 h-3" />
+                    <span>Thêm ca</span>
                   </button>
                 </div>
 
                 <div className="space-y-2">
                   {shiftsInput.map((sh, idx) => (
-                    <div key={idx} className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+                    <div key={idx} className="bg-[#FAF8F4] p-3 rounded-2xl border border-[#E5DFD3] space-y-1.5">
                       <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                         <input
                           type="text"
@@ -2428,10 +2084,10 @@ export default function BookingManagement() {
                             setShiftsInput(updated);
                           }}
                           placeholder="Tên ca"
-                          className="w-24 border rounded-lg p-1.5 text-xs font-bold bg-white"
+                          className="w-24 border border-[#DED6C6] rounded-lg p-1.5 text-xs font-bold bg-white text-[#16243D] outline-none focus:border-[#16243D]"
                         />
-                        <div className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-lg border border-slate-200 flex-1">
-                          <span className="text-[10px] text-slate-500 font-bold">Từ:</span>
+                        <div className="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-lg border border-[#DED6C6] flex-1">
+                          <span className="text-[10px] text-[#7A818E] font-bold">Từ</span>
                           <input
                             type="time"
                             required
@@ -2441,10 +2097,10 @@ export default function BookingManagement() {
                               updated[idx].startTime = e.target.value;
                               setShiftsInput(updated);
                             }}
-                            className="border-none p-0 text-xs font-mono font-bold outline-none w-20 text-center"
+                            className="border-none p-0 text-xs font-tabular font-bold outline-none w-20 text-center text-[#16243D]"
                           />
-                          <span className="text-slate-400">→</span>
-                          <span className="text-[10px] text-slate-500 font-bold">Đến:</span>
+                          <span className="text-[#9AA0AC]">→</span>
+                          <span className="text-[10px] text-[#7A818E] font-bold">Đến</span>
                           <input
                             type="time"
                             required
@@ -2454,11 +2110,11 @@ export default function BookingManagement() {
                               updated[idx].endTime = e.target.value;
                               setShiftsInput(updated);
                             }}
-                            className="border-none p-0 text-xs font-mono font-bold outline-none w-20 text-center"
+                            className="border-none p-0 text-xs font-tabular font-bold outline-none w-20 text-center text-[#16243D]"
                           />
                         </div>
                         <div className="flex items-center gap-1">
-                          <span className="text-[10px] text-slate-500 font-bold">Max:</span>
+                          <span className="text-[10px] text-[#7A818E] font-bold">Max:</span>
                           <input
                             type="number"
                             required
@@ -2470,26 +2126,34 @@ export default function BookingManagement() {
                               setShiftsInput(updated);
                             }}
                             placeholder="Sĩ số"
-                            className="w-14 border rounded-lg p-1.5 text-xs font-bold bg-white text-center"
+                            className="w-14 border border-[#DED6C6] rounded-lg p-1.5 text-xs font-tabular font-bold bg-white text-center text-[#16243D]"
                           />
                         </div>
                         {shiftsInput.length > 1 && (
                           <button
                             type="button"
                             onClick={() => setShiftsInput(shiftsInput.filter((_, i) => i !== idx))}
-                            className="text-slate-400 hover:text-rose-600 p-1 text-sm font-bold cursor-pointer"
+                            className="text-[#8A909B] hover:text-[#A62C3B] p-1 cursor-pointer"
                             title="Xóa ca này"
                           >
-                            ✕
+                            <CloseIcon className="w-3.5 h-3.5" />
                           </button>
                         )}
                       </div>
-                      <div className="flex items-center justify-between px-1 text-[11px] text-slate-500">
-                        <span>🕒 Khung giờ: <strong>{getTimeDescription(sh.startTime)}</strong> đến <strong>{getTimeDescription(sh.endTime)}</strong></span>
+                      <div className="flex items-center justify-between px-1 text-[11px] text-[#646B78]">
+                        <span>
+                          Khung giờ: <strong className="text-[#16243D]">{getTimeDescription(sh.startTime)}</strong> đến{' '}
+                          <strong className="text-[#16243D]">{getTimeDescription(sh.endTime)}</strong>
+                        </span>
                       </div>
                       {isEarlyMorning(sh.startTime) && (
-                        <div className="flex items-center justify-between text-[11px] bg-amber-50 text-amber-900 border border-amber-200 px-2.5 py-1 rounded-lg">
-                          <span>⚠️ Bạn đang chọn <strong>{sh.startTime} ({getTimeDescription(sh.startTime)})</strong>. Bạn có muốn đổi sang buổi chiều?</span>
+                        <div className="flex items-center justify-between text-[11px] bg-[#FCF2E6] text-[#8A4B11] border border-[#ECCBA2] px-2.5 py-1.5 rounded-xl gap-2">
+                          <span className="inline-flex items-center gap-1.5">
+                            <AlertTriangleIcon className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              Đang chọn <strong>{sh.startTime} ({getTimeDescription(sh.startTime)})</strong>. Đổi sang buổi chiều?
+                            </span>
+                          </span>
                           <button
                             type="button"
                             onClick={() => {
@@ -2498,9 +2162,9 @@ export default function BookingManagement() {
                               updated[idx].endTime = convertToPm(updated[idx].endTime);
                               setShiftsInput(updated);
                             }}
-                            className="ml-2 font-bold text-blue-700 bg-white px-2 py-0.5 rounded border border-blue-200 hover:bg-blue-50 cursor-pointer"
+                            className="font-bold text-[#16243D] bg-white px-2.5 py-0.5 rounded-lg border border-[#E5DFD3] hover:bg-[#FAF8F4] cursor-pointer shrink-0"
                           >
-                            Đổi sang {convertToPm(sh.startTime)} chiều ➔
+                            Sang {convertToPm(sh.startTime)} →
                           </button>
                         </div>
                       )}
@@ -2509,33 +2173,37 @@ export default function BookingManagement() {
                 </div>
 
                 {isDeadlineBeforeLatestShift(newEventDate, newEventDeadline, shiftsInput) && (
-                  <div className="p-2.5 bg-amber-50 border border-amber-300 rounded-xl text-[11px] text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <span>
-                      ⚠️ <strong>Hạn chót đăng ký</strong> đang sớm hơn giờ kết thúc ca muộn nhất (<strong>{getLatestShiftEndTime(shiftsInput)}</strong>). Học viên ca tối có thể không đăng ký được!
+                  <div className="p-3 bg-[#FCF2E6] border border-[#ECCBA2] rounded-xl text-[11px] text-[#8A4B11] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="inline-flex items-start gap-1.5">
+                      <AlertTriangleIcon className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>
+                        <strong>Hạn chót đăng ký</strong> đang sớm hơn giờ kết thúc ca muộn nhất (
+                        <strong className="font-tabular">{getLatestShiftEndTime(shiftsInput)}</strong>). Học viên ca tối có thể không đăng ký được.
+                      </span>
                     </span>
                     <button
                       type="button"
                       onClick={() => setNewEventDeadline(`${newEventDate}T${getLatestShiftEndTime(shiftsInput)}`)}
-                      className="shrink-0 px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white font-black rounded-lg cursor-pointer"
+                      className="shrink-0 px-2.5 py-1.5 bg-[#B46212] hover:bg-[#9A530E] text-white font-bold rounded-lg cursor-pointer"
                     >
-                      Cập nhật hạn chót ➔ {getLatestShiftEndTime(shiftsInput)}
+                      Cập nhật → {getLatestShiftEndTime(shiftsInput)}
                     </button>
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="flex items-center gap-3 pt-2">
+            <div className="px-6 py-4 bg-[#FAF8F4] border-t border-[#EAE4D9] flex items-center justify-end gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowCreateEventModal(false)}
-                className="flex-1 py-2 rounded-xl border text-xs font-bold cursor-pointer hover:bg-slate-50"
+                className="px-5 py-2.5 rounded-xl border border-[#DED6C6] bg-white hover:bg-[#F3EFE7] text-xs font-semibold text-[#5C6470] cursor-pointer transition-colors"
               >
                 Hủy
               </button>
               <button
                 type="submit"
-                className="flex-1 py-2 rounded-xl bg-blue-600 text-white font-black text-xs cursor-pointer shadow-sm hover:bg-blue-700"
+                className="px-6 py-2.5 rounded-xl bg-[#16243D] hover:bg-[#1E3254] text-[#FAF8F4] font-bold text-xs cursor-pointer shadow-[0_6px_16px_-6px_rgba(22,36,61,0.45)] transition-all"
               >
                 Tạo Kỳ Thi
               </button>
@@ -2544,169 +2212,194 @@ export default function BookingManagement() {
         </div>
       )}
 
-      {/* MODAL 2B: CHỈNH SỬA KỲ THI THỬ & CA THI */}
+      {/* MODAL 2B: CHỈNH SỬA KỲ THI THỬ & CA THI (ACADEMIC EDITORIAL) */}
       {editingEvent && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="editorial-scope fixed inset-0 z-50 bg-[#16243D]/55 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveEditEvent}
-            className="bg-white w-full max-w-lg rounded-2xl p-6 shadow-2xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto animate-scaleUp"
+            className="bg-white w-full max-w-xl rounded-3xl shadow-2xl border border-[#E5DFD3] flex flex-col max-h-[92vh] overflow-hidden animate-scaleUp"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-black text-slate-900">✏️ Chỉnh Sửa Kỳ Thi Thử</h3>
+            <div className="px-6 py-4 bg-[#FAF8F4] border-b border-[#EAE4D9] flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <span className="w-9 h-9 rounded-xl bg-[#16243D] text-[#FAF8F4] flex items-center justify-center shrink-0">
+                  <PencilIcon className="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 className="font-editorial text-lg font-bold text-[#16243D] leading-tight">
+                    Chỉnh Sửa Kỳ Thi Thử
+                  </h3>
+                  <p className="text-[11px] text-[#646B78] line-clamp-1">{editingEvent.title}</p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => setEditingEvent(null)}
-                className="text-slate-400 hover:text-slate-600 font-bold p-1 cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[#EFEAE0] hover:bg-[#E2DBCD] text-[#5C6470] hover:text-[#16243D] flex items-center justify-center transition-colors cursor-pointer"
+                aria-label="Đóng"
               >
-                ✕
+                <CloseIcon className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-3 text-xs">
+            <div className="p-6 space-y-4 text-xs overflow-y-auto custom-scrollbar flex-1">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Tên kỳ thi: *</label>
+                <label className="font-bold text-[#16243D] block mb-1.5">Tên kỳ thi *</label>
                 <input
                   type="text"
                   required
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
                   placeholder="Ví dụ: IELTS Mock Test Tháng 10"
-                  className="w-full border rounded-xl p-2.5 font-bold outline-none focus:border-blue-600"
+                  className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 font-semibold text-[#16243D] outline-none"
                 />
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Mô tả kỳ thi:</label>
+                <label className="font-bold text-[#16243D] block mb-1.5">Mô tả kỳ thi</label>
                 <textarea
                   value={editDesc}
                   onChange={(e) => setEditDesc(e.target.value)}
                   rows={2}
-                  className="w-full border rounded-xl p-2 outline-none focus:border-blue-600"
+                  className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 text-[#16243D] outline-none"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Ngày thi: *</label>
+                  <label className="font-bold text-[#16243D] block mb-1.5">Ngày thi *</label>
                   <input
                     type="date"
                     required
                     value={editDate}
                     onChange={(e) => setEditDate(e.target.value)}
-                    className="w-full border rounded-xl p-2 font-bold outline-none focus:border-blue-600 cursor-pointer"
+                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 font-tabular font-semibold text-[#16243D] outline-none cursor-pointer"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Địa điểm: *</label>
+                  <label className="font-bold text-[#16243D] block mb-1.5">Địa điểm *</label>
                   <input
                     type="text"
                     required
                     value={editLocation}
                     onChange={(e) => setEditLocation(e.target.value)}
                     placeholder="Phòng Lab 2"
-                    className="w-full border rounded-xl p-2 font-bold outline-none focus:border-blue-600"
+                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 font-semibold text-[#16243D] outline-none"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Hạn chót đăng ký:</label>
+                  <label className="font-bold text-[#16243D] block mb-1.5">Hạn chót đăng ký</label>
                   <input
                     type="datetime-local"
                     value={editDeadline}
                     onChange={(e) => setEditDeadline(e.target.value)}
-                    className="w-full border rounded-xl p-2 font-bold outline-none focus:border-blue-600 cursor-pointer"
+                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 font-tabular font-semibold text-[#16243D] outline-none cursor-pointer"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Trạng thái:</label>
+                  <label className="font-bold text-[#16243D] block mb-1.5">Trạng thái</label>
                   <select
                     value={editStatus}
                     onChange={(e) => setEditStatus(e.target.value as any)}
-                    className="w-full border rounded-xl p-2 font-bold outline-none focus:border-blue-600 bg-white cursor-pointer"
+                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 font-bold text-[#16243D] outline-none cursor-pointer"
                   >
-                    <option value="OPEN">🟢 Đang mở đăng ký (OPEN)</option>
-                    <option value="CLOSED">🔒 Khóa đăng ký (CLOSED)</option>
-                    <option value="COMPLETED">✅ Hoàn thành (COMPLETED)</option>
+                    <option value="OPEN">Đang mở đăng ký (OPEN)</option>
+                    <option value="CLOSED">Khóa đăng ký (CLOSED)</option>
+                    <option value="COMPLETED">Hoàn thành (COMPLETED)</option>
                   </select>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 p-3 bg-blue-50/70 rounded-xl border border-blue-200">
+              <label
+                htmlFor="editIsPublished"
+                className="flex items-center gap-3 p-3.5 bg-[#E9F4F0]/60 rounded-2xl border border-[#CBE2DA] cursor-pointer"
+              >
                 <input
                   type="checkbox"
                   id="editIsPublished"
                   checked={editIsPublished}
                   onChange={(e) => setEditIsPublished(e.target.checked)}
-                  className="w-4 h-4 text-blue-600 rounded cursor-pointer"
+                  className="w-4 h-4 accent-[#146C53] rounded cursor-pointer"
                 />
-                <label htmlFor="editIsPublished" className="text-xs font-bold text-slate-800 cursor-pointer">
-                  Công khai kỳ thi cho học viên thấy ngay (Bỏ chọn nếu muốn tạm ẩn / lưu bản nháp)
-                </label>
-              </div>
+                <span className="text-xs font-semibold text-[#16243D]">
+                  Công khai kỳ thi cho học viên thấy ngay{' '}
+                  <span className="text-[#5C6470] font-normal">(Bỏ chọn để tạm ẩn / lưu nháp)</span>
+                </span>
+              </label>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-blue-50/60 rounded-xl border border-blue-200/70">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 bg-[#FAF8F4] rounded-2xl border border-[#E5DFD3]">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Hình thức:</label>
+                  <label className="font-bold text-[#5C6470] text-[11px] uppercase tracking-wider block mb-1">
+                    Hình thức
+                  </label>
                   <select
                     value={editExamFormat}
                     onChange={(e) => setEditExamFormat(e.target.value as any)}
-                    className="w-full border rounded-lg p-1.5 bg-white font-bold"
+                    className="w-full border border-[#DED6C6] rounded-xl p-2 bg-white font-bold text-[#16243D] outline-none"
                   >
-                    <option value="ONLINE">💻 Online</option>
-                    <option value="OFFLINE">🏛️ Offline</option>
+                    <option value="ONLINE">Online</option>
+                    <option value="OFFLINE">Offline</option>
                   </select>
                 </div>
                 {editExamFormat === 'ONLINE' && (
                   <>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Kỹ năng:</label>
+                      <label className="font-bold text-[#5C6470] text-[11px] uppercase tracking-wider block mb-1">
+                        Kỹ năng
+                      </label>
                       <select
                         value={editSkillType}
                         onChange={(e) => setEditSkillType(e.target.value as any)}
-                        className="w-full border rounded-lg p-1.5 bg-white font-bold text-blue-700"
+                        className="w-full border border-[#DED6C6] rounded-xl p-2 bg-white font-bold text-[#1E4D8C] outline-none"
                       >
-                        <option value="READING">📖 Reading</option>
-                        <option value="LISTENING">🎧 Listening</option>
-                        <option value="BOTH">🎯 Cả hai</option>
+                        <option value="READING">Reading</option>
+                        <option value="LISTENING">Listening</option>
+                        <option value="BOTH">Cả hai (2 kỹ năng)</option>
                       </select>
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Thời lượng (p):</label>
+                      <label className="font-bold text-[#5C6470] text-[11px] uppercase tracking-wider block mb-1">
+                        Thời lượng (phút)
+                      </label>
                       <input
                         type="number"
                         min={10}
                         max={180}
                         value={editDuration}
                         onChange={(e) => setEditDuration(Number(e.target.value))}
-                        className="w-full border rounded-lg p-1.5 bg-white font-mono font-bold"
+                        className="w-full border border-[#DED6C6] rounded-xl p-2 bg-white font-tabular font-bold text-[#16243D] outline-none"
                       />
                     </div>
                   </>
                 )}
               </div>
 
-              <div className="pt-2 border-t space-y-2">
-                <div className="flex items-center justify-between">
+              <div className="pt-3 border-t border-[#EAE4D9] space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
                   <div>
-                    <p className="font-black text-slate-900">⏰ Khung giờ các ca thi (Shifts):</p>
-                    <p className="text-[11px] text-slate-500 font-medium">
-                      Học viên được mở đề trong suốt khung giờ ca thi. Các ca trong cùng kỳ thi được tính chung 1 Bảng Xếp Hạng.
+                    <p className="font-bold text-[#16243D] inline-flex items-center gap-1.5">
+                      <ClockIcon className="w-3.5 h-3.5 text-[#B46212]" />
+                      <span>Khung giờ các ca thi (Shifts)</span>
+                    </p>
+                    <p className="text-[11px] text-[#646B78] font-medium mt-0.5">
+                      Học viên được mở đề trong suốt khung giờ ca thi. Các ca cùng kỳ thi tính chung 1 BXH.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={handleAddEditShift}
-                    className="text-xs font-bold text-blue-600 hover:text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 cursor-pointer"
+                    className="text-[11px] font-bold text-[#16243D] hover:bg-[#EFEAE0] bg-[#FAF8F4] px-3 py-1.5 rounded-lg border border-[#DED6C6] cursor-pointer shrink-0 inline-flex items-center gap-1"
                   >
-                    + Thêm ca thi
+                    <PlusIcon className="w-3 h-3" />
+                    <span>Thêm ca thi</span>
                   </button>
                 </div>
 
                 <div className="space-y-2">
                   {editShifts.map((sh, idx) => (
-                    <div key={idx} className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+                    <div key={idx} className="bg-[#FAF8F4] p-3 rounded-2xl border border-[#E5DFD3] space-y-1.5">
                       <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                         <input
                           type="text"
@@ -2714,64 +2407,72 @@ export default function BookingManagement() {
                           value={sh.shiftName}
                           onChange={(e) => handleUpdateEditShiftField(idx, 'shiftName', e.target.value)}
                           placeholder="Tên ca"
-                          className="w-24 border rounded-lg p-1.5 text-xs font-bold bg-white"
+                          className="w-24 border border-[#DED6C6] rounded-lg p-1.5 text-xs font-bold bg-white text-[#16243D] outline-none"
                         />
-                        <div className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-lg border border-slate-200 flex-1">
-                          <span className="text-[10px] text-slate-500 font-bold">Từ:</span>
+                        <div className="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-lg border border-[#DED6C6] flex-1">
+                          <span className="text-[10px] text-[#7A818E] font-bold">Từ</span>
                           <input
                             type="time"
                             required
                             value={sh.startTime}
                             onChange={(e) => handleUpdateEditShiftField(idx, 'startTime', e.target.value)}
-                            className="border-none p-0 text-xs font-mono font-bold outline-none w-20 text-center"
+                            className="border-none p-0 text-xs font-tabular font-bold outline-none w-20 text-center text-[#16243D]"
                           />
-                          <span className="text-slate-400">→</span>
-                          <span className="text-[10px] text-slate-500 font-bold">Đến:</span>
+                          <span className="text-[#9AA0AC]">→</span>
+                          <span className="text-[10px] text-[#7A818E] font-bold">Đến</span>
                           <input
                             type="time"
                             required
                             value={sh.endTime}
                             onChange={(e) => handleUpdateEditShiftField(idx, 'endTime', e.target.value)}
-                            className="border-none p-0 text-xs font-mono font-bold outline-none w-20 text-center"
+                            className="border-none p-0 text-xs font-tabular font-bold outline-none w-20 text-center text-[#16243D]"
                           />
                         </div>
                         <div className="flex items-center gap-1">
-                          <span className="text-[10px] text-slate-500 font-bold">Max:</span>
+                          <span className="text-[10px] text-[#7A818E] font-bold">Max:</span>
                           <input
                             type="number"
                             required
                             min={1}
                             value={sh.maxCapacity}
                             onChange={(e) => handleUpdateEditShiftField(idx, 'maxCapacity', parseInt(e.target.value) || 1)}
-                            className="w-14 border rounded-lg p-1.5 text-xs font-bold bg-white text-center"
+                            className="w-14 border border-[#DED6C6] rounded-lg p-1.5 text-xs font-tabular font-bold bg-white text-center text-[#16243D]"
                           />
                         </div>
                         {editShifts.length > 1 && (
                           <button
                             type="button"
                             onClick={() => handleRemoveEditShift(idx)}
-                            className="text-slate-400 hover:text-rose-600 p-1 text-sm font-bold cursor-pointer"
+                            className="text-[#8A909B] hover:text-[#A62C3B] p-1 cursor-pointer"
                             title="Xóa ca này"
                           >
-                            ✕
+                            <CloseIcon className="w-3.5 h-3.5" />
                           </button>
                         )}
                       </div>
-                      <div className="flex items-center justify-between px-1 text-[11px] text-slate-500">
-                        <span>🕒 Khung giờ: <strong>{getTimeDescription(sh.startTime)}</strong> đến <strong>{getTimeDescription(sh.endTime)}</strong></span>
+                      <div className="flex items-center justify-between px-1 text-[11px] text-[#646B78]">
+                        <span>
+                          Khung giờ: <strong className="text-[#16243D]">{getTimeDescription(sh.startTime)}</strong> đến{' '}
+                          <strong className="text-[#16243D]">{getTimeDescription(sh.endTime)}</strong>
+                        </span>
                       </div>
                       {isEarlyMorning(sh.startTime) && (
-                        <div className="flex items-center justify-between text-[11px] bg-amber-50 text-amber-900 border border-amber-200 px-2.5 py-1 rounded-lg">
-                          <span>⚠️ Bạn đang chọn <strong>{sh.startTime} ({getTimeDescription(sh.startTime)})</strong>. Bạn có muốn đổi sang buổi chiều?</span>
+                        <div className="flex items-center justify-between text-[11px] bg-[#FCF2E6] text-[#8A4B11] border border-[#ECCBA2] px-2.5 py-1.5 rounded-xl gap-2">
+                          <span className="inline-flex items-center gap-1.5">
+                            <AlertTriangleIcon className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              Đang chọn <strong>{sh.startTime} ({getTimeDescription(sh.startTime)})</strong>. Đổi sang buổi chiều?
+                            </span>
+                          </span>
                           <button
                             type="button"
                             onClick={() => {
                               handleUpdateEditShiftField(idx, 'startTime', convertToPm(sh.startTime));
                               handleUpdateEditShiftField(idx, 'endTime', convertToPm(sh.endTime));
                             }}
-                            className="ml-2 font-bold text-blue-700 bg-white px-2 py-0.5 rounded border border-blue-200 hover:bg-blue-50 cursor-pointer"
+                            className="font-bold text-[#16243D] bg-white px-2.5 py-0.5 rounded-lg border border-[#E5DFD3] hover:bg-[#FAF8F4] cursor-pointer shrink-0"
                           >
-                            Đổi sang {convertToPm(sh.startTime)} chiều ➔
+                            Sang {convertToPm(sh.startTime)} →
                           </button>
                         </div>
                       )}
@@ -2780,34 +2481,38 @@ export default function BookingManagement() {
                 </div>
 
                 {isDeadlineBeforeLatestShift(editDate, editDeadline, editShifts) && (
-                  <div className="p-2.5 bg-amber-50 border border-amber-300 rounded-xl text-[11px] text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <span>
-                      ⚠️ <strong>Hạn chót đăng ký</strong> đang sớm hơn giờ kết thúc ca muộn nhất (<strong>{getLatestShiftEndTime(editShifts)}</strong>). Học viên ca tối có thể không đăng ký được!
+                  <div className="p-3 bg-[#FCF2E6] border border-[#ECCBA2] rounded-xl text-[11px] text-[#8A4B11] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="inline-flex items-start gap-1.5">
+                      <AlertTriangleIcon className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>
+                        <strong>Hạn chót đăng ký</strong> đang sớm hơn giờ kết thúc ca muộn nhất (
+                        <strong className="font-tabular">{getLatestShiftEndTime(editShifts)}</strong>).
+                      </span>
                     </span>
                     <button
                       type="button"
                       onClick={() => setEditDeadline(`${editDate}T${getLatestShiftEndTime(editShifts)}`)}
-                      className="shrink-0 px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white font-black rounded-lg cursor-pointer"
+                      className="shrink-0 px-2.5 py-1.5 bg-[#B46212] hover:bg-[#9A530E] text-white font-bold rounded-lg cursor-pointer"
                     >
-                      Cập nhật hạn chót ➔ {getLatestShiftEndTime(editShifts)}
+                      Cập nhật → {getLatestShiftEndTime(editShifts)}
                     </button>
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="flex items-center gap-3 pt-2">
+            <div className="px-6 py-4 bg-[#FAF8F4] border-t border-[#EAE4D9] flex items-center justify-end gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setEditingEvent(null)}
-                className="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-bold cursor-pointer hover:bg-slate-50 text-slate-600"
+                className="px-5 py-2.5 rounded-xl border border-[#DED6C6] bg-white hover:bg-[#F3EFE7] text-xs font-semibold cursor-pointer text-[#5C6470]"
               >
                 Hủy bỏ
               </button>
               <button
                 type="submit"
                 disabled={submittingEditEvent}
-                className="flex-1 py-2.5 rounded-xl bg-blue-600 text-white font-black text-xs cursor-pointer shadow-sm hover:bg-blue-700 disabled:opacity-50"
+                className="px-6 py-2.5 rounded-xl bg-[#16243D] hover:bg-[#1E3254] text-[#FAF8F4] font-bold text-xs cursor-pointer shadow-[0_6px_16px_-6px_rgba(22,36,61,0.45)] disabled:opacity-50"
               >
                 {submittingEditEvent ? 'Đang lưu...' : 'Lưu Thay Đổi'}
               </button>
@@ -2816,192 +2521,247 @@ export default function BookingManagement() {
         </div>
       )}
 
-      {/* MODAL 3: XEM DANH SÁCH THÍ SINH & NHẬP ĐIỂM THI */}
+      {/* MODAL 3: XEM DANH SÁCH THÍ SINH & NHẬP ĐIỂM THI (ACADEMIC EDITORIAL) */}
       {selectedShiftForStudents && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-3xl rounded-2xl p-6 shadow-2xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-black text-slate-900">
-                  👥 Danh Sách Thí Sinh: {selectedShiftForStudents.shiftName}
-                </h3>
-                <p className="text-xs text-slate-500 font-semibold">
-                  Thời gian: {selectedShiftForStudents.startTime} - {selectedShiftForStudents.endTime} | Sĩ số: {shiftStudents.length}/{selectedShiftForStudents.maxCapacity}
-                </p>
+        <div className="editorial-scope fixed inset-0 z-50 bg-[#16243D]/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-3xl rounded-3xl shadow-2xl border border-[#E5DFD3] flex flex-col max-h-[90vh] overflow-hidden animate-scaleUp">
+            <div className="px-6 py-4 bg-[#FAF8F4] border-b border-[#EAE4D9] flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-9 h-9 rounded-xl bg-[#16243D] text-[#FAF8F4] flex items-center justify-center shrink-0">
+                  <UsersIcon className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="font-editorial text-lg font-bold text-[#16243D] truncate">
+                    Thí sinh: {selectedShiftForStudents.shiftName}
+                  </h3>
+                  <p className="text-[11px] text-[#646B78] font-tabular">
+                    {selectedShiftForStudents.startTime} – {selectedShiftForStudents.endTime} · Sĩ số{' '}
+                    <strong className="text-[#16243D]">
+                      {shiftStudents.length}/{selectedShiftForStudents.maxCapacity}
+                    </strong>
+                  </p>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 {shiftStudents.length > 0 && (
                   <button
                     onClick={() => handleResetAllInShift(selectedShiftForStudents.id, selectedShiftForStudents.shiftName)}
-                    className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl text-xs transition-colors cursor-pointer flex items-center gap-1"
+                    className="px-3 py-1.5 bg-[#FBECEE] hover:bg-[#F5D6DB] text-[#A62C3B] border border-[#EBC3C9] font-bold rounded-xl text-[11px] transition-colors cursor-pointer inline-flex items-center gap-1.5"
                     title="Reset lượt thi cho toàn bộ thí sinh trong ca này để làm lại"
                   >
-                    <span>🔄</span> Reset cả ca thi
+                    <RotateCcwIcon className="w-3.5 h-3.5" />
+                    <span>Reset cả ca</span>
                   </button>
                 )}
                 <button
                   onClick={() => setSelectedShiftForStudents(null)}
-                  className="text-slate-400 hover:text-slate-600 font-bold p-1 cursor-pointer"
+                  className="w-8 h-8 rounded-full bg-[#EFEAE0] hover:bg-[#E2DBCD] text-[#5C6470] hover:text-[#16243D] flex items-center justify-center cursor-pointer transition-colors"
+                  aria-label="Đóng"
                 >
-                  ✕
+                  <CloseIcon className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
-            {loadingShiftStudents ? (
-              <p className="text-xs font-bold text-center py-8 text-slate-400">Đang tải thí sinh...</p>
-            ) : shiftStudents.length === 0 ? (
-              <p className="text-xs font-bold text-center py-8 text-slate-400">Chưa có thí sinh nào đăng ký ca này.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 uppercase text-[10px] font-black text-slate-400 border-b">
-                    <tr>
-                      <th className="p-2.5">Thí sinh</th>
-                      <th className="p-2.5">SĐT</th>
-                      <th className="p-2.5">Trạng thái</th>
-                      <th className="p-2.5">Overall</th>
-                      <th className="p-2.5 text-right">Nhập điểm</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {shiftStudents.map((st) => (
-                      <tr key={st.id} className="hover:bg-slate-50/60 font-semibold">
-                        <td className="p-2.5 font-black text-slate-900">{st.fullName}</td>
-                        <td className="p-2.5 text-slate-500">{st.phone || '-'}</td>
-                        <td className="p-2.5">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                              st.status === 'ATTENDED' || st.status === 'SUBMITTED'
-                                ? 'bg-blue-100 text-blue-700'
-                                : st.status === 'IN_PROGRESS'
-                                ? 'bg-purple-100 text-purple-700'
-                                : st.status === 'CANCELLED'
-                                ? 'bg-rose-100 text-rose-700'
-                                : 'bg-emerald-100 text-emerald-700'
-                            }`}
-                          >
-                            {st.status}
-                          </span>
-                        </td>
-                        <td className="p-2.5 font-black text-blue-600">
-                          {st.overallScore !== null && st.overallScore !== undefined ? `⭐ ${st.overallScore}` : '-'}
-                        </td>
-                        <td className="p-2.5 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {st.status !== 'CANCELLED' && (
-                              <button
-                                disabled={resettingRegId === st.id}
-                                onClick={() => handleResetStudentRegistration(st.id, st.fullName)}
-                                className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold rounded-lg cursor-pointer text-[11px] disabled:opacity-50"
-                                title="Cho phép thí sinh làm lại từ đầu (xóa bài dở dang/hết giờ)"
-                              >
-                                {resettingRegId === st.id ? '⏳ Đang reset...' : '🔄 Thi lại'}
-                              </button>
-                            )}
-                            <button
-                              onClick={() => handleOpenScoreStudent(st)}
-                              className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded-lg cursor-pointer text-[11px]"
-                            >
-                              Chấm điểm
-                            </button>
-                          </div>
-                        </td>
+            <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+              {loadingShiftStudents ? (
+                <div className="py-12 text-center text-xs font-semibold text-[#646B78] inline-flex items-center justify-center gap-2 w-full">
+                  <span className="w-4 h-4 rounded-full border-2 border-[#16243D] border-t-transparent animate-spin" />
+                  Đang tải danh sách thí sinh...
+                </div>
+              ) : shiftStudents.length === 0 ? (
+                <div className="py-12 text-center text-xs font-semibold text-[#7A818E]">
+                  Chưa có thí sinh nào đăng ký ca này.
+                </div>
+              ) : (
+                <div className="overflow-x-auto rounded-2xl border border-[#EAE4D9]">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead className="bg-[#F6F3EC] uppercase text-[10px] font-bold tracking-wider text-[#646B78] border-b border-[#EAE4D9]">
+                      <tr>
+                        <th className="p-3">Thí sinh</th>
+                        <th className="p-3">SĐT</th>
+                        <th className="p-3">Trạng thái</th>
+                        <th className="p-3 text-center">Overall</th>
+                        <th className="p-3 text-right">Thao tác</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                    </thead>
+                    <tbody className="divide-y divide-[#F0EBE1]">
+                      {shiftStudents.map((st) => (
+                        <tr key={st.id} className="hover:bg-[#FAF8F4] transition-colors">
+                          <td className="p-3 font-bold text-[#16243D]">{st.fullName}</td>
+                          <td className="p-3 font-tabular text-[#646B78]">{st.phone || '—'}</td>
+                          <td className="p-3">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                                st.status === 'ATTENDED' || st.status === 'SUBMITTED'
+                                  ? 'bg-[#E9F4F0] text-[#146C53] border-[#BBDAD0]'
+                                  : st.status === 'IN_PROGRESS'
+                                  ? 'bg-[#FCF2E6] text-[#9A530E] border-[#ECCBA2]'
+                                  : st.status === 'CANCELLED'
+                                  ? 'bg-[#FBECEE] text-[#A62C3B] border-[#EBC3C9]'
+                                  : 'bg-[#F3EFE7] text-[#5C6470] border-[#DED6C6]'
+                              }`}
+                            >
+                              {st.status}
+                            </span>
+                          </td>
+                          <td className="p-3 text-center font-editorial font-tabular font-bold text-[#16243D]">
+                            {st.overallScore !== null && st.overallScore !== undefined ? st.overallScore.toFixed(1) : '—'}
+                          </td>
+                          <td className="p-3 text-right">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              {st.status !== 'CANCELLED' && (
+                                <button
+                                  disabled={resettingRegId === st.id}
+                                  onClick={() => handleResetStudentRegistration(st.id, st.fullName)}
+                                  className="px-2.5 py-1 bg-[#FCF2E6] hover:bg-[#F7E5CD] text-[#9A530E] border border-[#ECCBA2] font-semibold rounded-lg cursor-pointer text-[11px] disabled:opacity-50 inline-flex items-center gap-1"
+                                  title="Cho phép thí sinh làm lại từ đầu"
+                                >
+                                  <RotateCcwIcon className="w-3 h-3" />
+                                  <span>{resettingRegId === st.id ? '...' : 'Thi lại'}</span>
+                                </button>
+                              )}
+                              <button
+                                onClick={() => handleOpenScoreStudent(st)}
+                                className="px-2.5 py-1 bg-[#16243D] hover:bg-[#1E3254] text-[#FAF8F4] font-semibold rounded-lg cursor-pointer text-[11px]"
+                              >
+                                Chấm điểm
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
 
-      {/* MODAL 4: CHẤM ĐIỂM 4 KỸ NĂNG CHO THÍ SINH */}
+      {/* MODAL 4: CHẤM ĐIỂM 4 KỸ NĂNG CHO THÍ SINH (ACADEMIC EDITORIAL) */}
       {scoringReg && (
-        <div className="fixed inset-0 z-60 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl border border-slate-100 space-y-4 animate-scaleUp">
-            <h3 className="text-base font-black text-slate-900">
-              📊 Chấm Điểm Thí Sinh: {scoringReg.fullName}
-            </h3>
-
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">Listening:</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  value={scoreL}
-                  onChange={(e) => setScoreL(e.target.value)}
-                  className="w-full border rounded-xl p-2 outline-none font-bold"
-                />
+        <div className="editorial-scope fixed inset-0 z-60 bg-[#16243D]/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-[#E5DFD3] overflow-hidden animate-scaleUp">
+            <div className="px-6 py-4 bg-[#FAF8F4] border-b border-[#EAE4D9] flex items-center justify-between">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-8 h-8 rounded-xl bg-[#16243D] text-[#E3B86A] flex items-center justify-center shrink-0">
+                  <TrophyIcon className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="font-editorial text-base font-bold text-[#16243D] truncate">
+                    Chấm Điểm Thí Sinh
+                  </h3>
+                  <p className="text-[11px] text-[#646B78] truncate">{scoringReg.fullName}</p>
+                </div>
               </div>
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">Reading:</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  value={scoreR}
-                  onChange={(e) => setScoreR(e.target.value)}
-                  className="w-full border rounded-xl p-2 outline-none font-bold"
-                />
-              </div>
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">Writing:</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  value={scoreW}
-                  onChange={(e) => setScoreW(e.target.value)}
-                  className="w-full border rounded-xl p-2 outline-none font-bold"
-                />
-              </div>
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">Speaking:</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  value={scoreS}
-                  onChange={(e) => setScoreS(e.target.value)}
-                  className="w-full border rounded-xl p-2 outline-none font-bold"
-                />
-              </div>
-            </div>
-
-            <div className="text-xs">
-              <label className="font-black text-blue-900 block mb-1">Overall Band Score: *</label>
-              <input
-                type="number"
-                step="0.5"
-                value={scoreOverall}
-                onChange={(e) => setScoreOverall(e.target.value)}
-                placeholder="Ví dụ: 7.0"
-                className="w-full border-2 border-blue-600 rounded-xl p-2 font-black text-blue-700 outline-none text-sm"
-              />
-            </div>
-
-            <div className="text-xs">
-              <label className="font-bold text-slate-700 block mb-1">Lời nhận xét / Phản hồi:</label>
-              <textarea
-                value={scoreFeedback}
-                onChange={(e) => setScoreFeedback(e.target.value)}
-                rows={2}
-                className="w-full border rounded-xl p-2 outline-none"
-              />
-            </div>
-
-            <div className="flex items-center gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setScoringReg(null)}
-                className="flex-1 py-2 rounded-xl border text-xs font-bold cursor-pointer hover:bg-slate-50"
+                className="w-8 h-8 rounded-full bg-[#EFEAE0] hover:bg-[#E2DBCD] text-[#5C6470] flex items-center justify-center cursor-pointer"
+                aria-label="Đóng"
+              >
+                <CloseIcon className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-[#146C53] block mb-1">Listening</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    max="9"
+                    value={scoreL}
+                    onChange={(e) => setScoreL(e.target.value)}
+                    placeholder="0.0 - 9.0"
+                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#146C53] rounded-xl p-2.5 outline-none font-tabular font-bold text-[#16243D]"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-[#1E4D8C] block mb-1">Reading</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    max="9"
+                    value={scoreR}
+                    onChange={(e) => setScoreR(e.target.value)}
+                    placeholder="0.0 - 9.0"
+                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#1E4D8C] rounded-xl p-2.5 outline-none font-tabular font-bold text-[#16243D]"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-[#5C6470] block mb-1">Writing</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    max="9"
+                    value={scoreW}
+                    onChange={(e) => setScoreW(e.target.value)}
+                    placeholder="0.0 - 9.0"
+                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 outline-none font-tabular font-bold text-[#16243D]"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-[#5C6470] block mb-1">Speaking</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    max="9"
+                    value={scoreS}
+                    onChange={(e) => setScoreS(e.target.value)}
+                    placeholder="0.0 - 9.0"
+                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 outline-none font-tabular font-bold text-[#16243D]"
+                  />
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-[#16243D] text-[#FAF8F4] space-y-1.5">
+                <label className="font-bold text-[#E3B86A] text-[11px] uppercase tracking-wider block">
+                  Overall Band Score *
+                </label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="9"
+                  value={scoreOverall}
+                  onChange={(e) => setScoreOverall(e.target.value)}
+                  placeholder="Ví dụ: 7.0"
+                  className="w-full bg-white/10 focus:bg-white/15 border border-white/25 rounded-xl px-3 py-2 font-editorial font-tabular font-bold text-white placeholder:text-white/40 outline-none text-lg"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-[#16243D] block mb-1">Lời nhận xét / Phản hồi</label>
+                <textarea
+                  value={scoreFeedback}
+                  onChange={(e) => setScoreFeedback(e.target.value)}
+                  rows={2}
+                  placeholder="Ghi chú điểm mạnh & hướng cải thiện cho thí sinh..."
+                  className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 outline-none text-[#16243D]"
+                />
+              </div>
+            </div>
+
+            <div className="px-6 py-4 bg-[#FAF8F4] border-t border-[#EAE4D9] flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setScoringReg(null)}
+                className="px-4 py-2 rounded-xl border border-[#DED6C6] bg-white hover:bg-[#F3EFE7] text-xs font-semibold text-[#5C6470] cursor-pointer"
               >
                 Hủy
               </button>
               <button
                 type="button"
                 onClick={handleSaveStudentScore}
-                className="flex-1 py-2 rounded-xl bg-indigo-600 text-white text-xs font-black cursor-pointer hover:bg-indigo-700"
+                className="px-5 py-2 rounded-xl bg-[#16243D] hover:bg-[#1E3254] text-[#FAF8F4] text-xs font-bold cursor-pointer shadow-sm"
               >
                 Lưu Điểm
               </button>

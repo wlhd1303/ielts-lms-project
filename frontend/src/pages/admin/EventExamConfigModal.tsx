@@ -15,6 +15,14 @@ import {
   getGoogleDriveFileId,
   resolveExamAudioUrl
 } from '../../types/eventExamTypes';
+import {
+  BoltIcon,
+  BookOpenIcon,
+  CloseIcon,
+  DownloadIcon,
+  HeadphonesIcon,
+  SlidersIcon,
+} from '../../components/admin/exam/ExamIcons';
 
 interface EventExamConfigModalProps {
   event: TestEvent;
@@ -579,40 +587,85 @@ export default function EventExamConfigModal({
     content: ''
   };
 
+  // Tiến độ cấu hình đáp án cho kỹ năng đang xem (X/40)
+  const configuredCount = Array.from({ length: 40 }, (_, i) => i + 1).filter((n) => {
+    const item = questions[`${activeTab}_${n}`];
+    return Boolean(item?.answer && item.answer.trim());
+  }).length;
+  const configuredPct = Math.round((configuredCount / 40) * 100);
+
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 md:p-6 font-sans animate-[fadeIn_0.15s_ease-out]">
-      <div className="bg-white w-full max-w-6xl max-h-[94vh] rounded-3xl border border-slate-200/80 shadow-2xl flex flex-col overflow-hidden">
+    <div className="editorial-scope fixed inset-0 z-50 bg-[#16243D]/60 backdrop-blur-xs flex items-center justify-center p-3 md:p-6 animate-fadeIn">
+      <div className="bg-[#FCFBF8] w-full max-w-6xl max-h-[94vh] rounded-3xl border border-[#DED6C6] shadow-2xl flex flex-col overflow-hidden animate-scaleUp">
         {/* Modal Header */}
-        <div className="p-4 md:px-7 md:py-4 bg-slate-50/90 border-b border-slate-100 flex items-center justify-between shrink-0">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xl">⚙️</span>
-              <h3 className="text-sm font-black text-slate-900">Cấu Hình Đề Thi Thử (Event Exam)</h3>
-              <span className="text-[10px] font-black px-2 py-0.5 rounded bg-blue-100 text-blue-700">
-                {event.title}
+        <div className="px-5 py-4 md:px-7 bg-[#FAF8F4] border-b border-[#EAE4D9] flex items-center justify-between gap-4 shrink-0 flex-wrap">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-xl bg-[#16243D] text-[#E3B86A] flex items-center justify-center shrink-0">
+              <SlidersIcon className="w-5 h-5" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="font-editorial text-lg font-bold text-[#16243D] leading-tight">
+                  Cấu Hình Đề Thi Thử
+                </h3>
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#ECF2FA] text-[#1E4D8C] border border-[#C3D4EC] truncate max-w-[260px]">
+                  {event.title}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#646B78] font-medium mt-0.5">
+                Thiết lập Passages/Parts, link PDF & Audio và bảng 40 câu hỏi chi tiết
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            {/* Live progress pill */}
+            <div className="hidden sm:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white border border-[#E5DFD3]">
+              <div className="space-y-0.5">
+                <div className="text-[10px] font-bold text-[#5C6470] font-tabular">
+                  {activeTab}: <strong className="text-[#16243D]">{configuredCount}/40</strong> đáp án
+                </div>
+                <div className="w-24 h-1.5 rounded-full bg-[#EFEAE0] overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      configuredCount === 40 ? 'bg-[#146C53]' : 'bg-[#B46212]'
+                    }`}
+                    style={{ width: `${configuredPct}%` }}
+                  />
+                </div>
+              </div>
+              <span
+                className={`font-tabular text-[11px] font-bold ${
+                  configuredCount === 40 ? 'text-[#146C53]' : 'text-[#9A530E]'
+                }`}
+              >
+                {configuredPct}%
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-              Thiết lập 3 Passages bài đọc, link Audio (Listening), hình ảnh bản đồ/sơ đồ và 40 câu hỏi chi tiết
-            </p>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-8 h-8 rounded-full bg-[#EFEAE0] hover:bg-[#E2DBCD] text-[#5C6470] hover:text-[#16243D] flex items-center justify-center transition-colors cursor-pointer"
+              aria-label="Đóng"
+            >
+              <CloseIcon className="w-4 h-4" />
+            </button>
           </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-slate-200/80 hover:bg-slate-300 text-slate-600 flex items-center justify-center font-bold text-xs transition-colors cursor-pointer"
-          >
-            ✕
-          </button>
         </div>
 
         {/* Modal Body */}
         <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 custom-scrollbar">
           {loading ? (
-            <div className="py-20 text-center text-xs text-slate-400 font-bold">Đang tải cấu hình đề thi...</div>
+            <div className="py-20 text-center text-xs text-[#646B78] font-semibold inline-flex items-center justify-center gap-2 w-full">
+              <span className="w-4 h-4 rounded-full border-2 border-[#16243D] border-t-transparent animate-spin" />
+              Đang tải cấu hình đề thi...
+            </div>
           ) : (
             <>
               {/* PHẦN 1: THIẾT LẬP CHUNG */}
-              <div className="bg-slate-50/70 p-4 md:p-5 rounded-2xl border border-slate-200/80 space-y-4">
-                <span className="text-xs font-black text-slate-800 uppercase tracking-wider block">
+              <div className="editorial-paper p-4 md:p-5 rounded-2xl border space-y-4">
+                <span className="text-[11px] font-bold text-[#16243D] uppercase tracking-[0.12em] block">
                   1. Thông tin cấu hình phòng thi
                 </span>
 
@@ -687,9 +740,9 @@ export default function EventExamConfigModal({
               </div>
 
               {/* PHẦN 2: TÀI LIỆU ĐỀ THI & 3 PASSAGES */}
-              <div className="bg-slate-50/70 p-4 md:p-5 rounded-2xl border border-slate-200/80 space-y-4">
-                <span className="text-xs font-black text-slate-800 uppercase tracking-wider block">
-                  2. Tài liệu đề thi, Audio & Soạn 3 Passages Bài Đọc
+              <div className="editorial-paper p-4 md:p-5 rounded-2xl border space-y-4">
+                <span className="text-[11px] font-bold text-[#16243D] uppercase tracking-[0.12em] block">
+                  2. Tài liệu đề thi, Audio & Soạn Passages / Parts
                 </span>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -756,16 +809,16 @@ export default function EventExamConfigModal({
                     </span>
 
                     {/* Tab chọn Passage / Part để soạn */}
-                    <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl flex-wrap">
+                    <div className="flex items-center gap-1 bg-[#F3EFE7] border border-[#E5DFD3] p-1 rounded-xl flex-wrap">
                       {(skillType === 'LISTENING' ? [1, 2, 3, 4] : [1, 2, 3]).map((num) => (
                         <button
                           key={num}
                           type="button"
                           onClick={() => setEditingPassageTab(num)}
-                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                          className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                             editingPassageTab === num
-                              ? 'bg-blue-600 text-white shadow-xs'
-                              : 'text-slate-600 hover:bg-slate-200'
+                              ? 'bg-[#16243D] text-[#FAF8F4] shadow-2xs'
+                              : 'text-[#5C6470] hover:text-[#16243D]'
                           }`}
                         >
                           {skillType === 'LISTENING' ? `Part ${num}` : `Passage ${num}`}{' '}
@@ -883,40 +936,42 @@ export default function EventExamConfigModal({
               </div>
 
               {/* PHẦN 3: BẢNG KHAI BÁO 40 CÂU HỎI VÀ DẠNG CÂU HỎI */}
-              <div className="bg-slate-50/70 p-4 md:p-5 rounded-2xl border border-slate-200/80 space-y-4">
+              <div className="editorial-paper p-4 md:p-5 rounded-2xl border space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <span className="text-xs font-black text-slate-800 uppercase tracking-wider block">
+                    <span className="text-[11px] font-bold text-[#16243D] uppercase tracking-[0.12em] block">
                       3. Khai báo 40 Câu Hỏi & Dạng Bài Thi
                     </span>
-                    <p className="text-[10px] text-slate-400 font-medium mt-0.5">
-                      Hỗ trợ chọn dạng Multiple Choice (A/B/C/D xuống dòng), Điền từ, True/False/Not Given và chèn ảnh Map theo câu
+                    <p className="text-[11px] text-[#646B78] font-medium mt-0.5">
+                      Hỗ trợ Multiple Choice, Chọn nhiều không phân biệt thứ tự, Điền từ, TFNG/YNNG và chèn ảnh Map theo câu
                     </p>
                   </div>
 
                   <div className="flex items-center gap-2 flex-wrap">
                     {skillType === 'BOTH' && (
-                      <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200">
+                      <div className="flex items-center gap-1 bg-[#F3EFE7] p-1 rounded-xl border border-[#E5DFD3]">
                         <button
                           type="button"
                           onClick={() => {
                             setActiveTab('READING');
                             if (questionFilter === 'P4') setQuestionFilter('ALL');
                           }}
-                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                            activeTab === 'READING' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                          className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                            activeTab === 'READING' ? 'bg-[#1E4D8C] text-white' : 'text-[#5C6470] hover:text-[#16243D]'
                           }`}
                         >
-                          📖 Reading
+                          <BookOpenIcon className="w-3.5 h-3.5" />
+                          <span>Reading</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setActiveTab('LISTENING')}
-                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                            activeTab === 'LISTENING' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                          className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                            activeTab === 'LISTENING' ? 'bg-[#146C53] text-white' : 'text-[#5C6470] hover:text-[#16243D]'
                           }`}
                         >
-                          🎧 Listening
+                          <HeadphonesIcon className="w-3.5 h-3.5" />
+                          <span>Listening</span>
                         </button>
                       </div>
                     )}
@@ -924,49 +979,49 @@ export default function EventExamConfigModal({
                     <button
                       type="button"
                       onClick={handleToggleMockSync}
-                      className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
+                      className="px-3 py-1.5 bg-white hover:bg-[#ECF2FA] text-[#1E4D8C] border border-[#C3D4EC] rounded-xl text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
                     >
-                      <span>📥</span>
+                      <DownloadIcon className="w-3.5 h-3.5" />
                       <span>Lấy từ Mock Test</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setBulkInputOpen(!bulkInputOpen)}
-                      className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1"
+                      className="px-3 py-1.5 bg-[#FCF2E6] hover:bg-[#F7E5CD] text-[#9A530E] border border-[#ECCBA2] rounded-xl text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
                     >
-                      <span>⚡</span>
-                      <span>Dán Nhanh Đáp Án</span>
+                      <BoltIcon className="w-3.5 h-3.5" />
+                      <span>Dán nhanh đáp án</span>
                     </button>
                   </div>
                 </div>
 
                 {/* Sub-tabs phân nhóm 40 câu hỏi theo Part (Listening) hoặc Passage (Reading) để soạn dễ dàng */}
-                <div className="flex items-center gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 w-fit flex-wrap">
-                  <span className="text-[11px] font-bold text-slate-500 px-2">Xem câu:</span>
+                <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-[#E5DFD3] w-fit flex-wrap">
+                  <span className="text-[11px] font-semibold text-[#7A818E] px-2">Xem câu:</span>
                   {(activeTab === 'LISTENING'
                     ? [
                         { key: 'ALL', label: 'Tất cả 40 câu' },
-                        { key: 'P1', label: 'Part 1 (Câu 1-10)' },
-                        { key: 'P2', label: 'Part 2 (Câu 11-20)' },
-                        { key: 'P3', label: 'Part 3 (Câu 21-30)' },
-                        { key: 'P4', label: 'Part 4 (Câu 31-40)' }
+                        { key: 'P1', label: 'Part 1 (1-10)' },
+                        { key: 'P2', label: 'Part 2 (11-20)' },
+                        { key: 'P3', label: 'Part 3 (21-30)' },
+                        { key: 'P4', label: 'Part 4 (31-40)' }
                       ]
                     : [
                         { key: 'ALL', label: 'Tất cả 40 câu' },
-                        { key: 'P1', label: 'Passage 1 (Câu 1-13)' },
-                        { key: 'P2', label: 'Passage 2 (Câu 14-26)' },
-                        { key: 'P3', label: 'Passage 3 (Câu 27-40)' }
+                        { key: 'P1', label: 'Passage 1 (1-13)' },
+                        { key: 'P2', label: 'Passage 2 (14-26)' },
+                        { key: 'P3', label: 'Passage 3 (27-40)' }
                       ]
                   ).map((tab) => (
                     <button
                       key={tab.key}
                       type="button"
                       onClick={() => setQuestionFilter(tab.key as any)}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                         questionFilter === tab.key
-                          ? 'bg-slate-900 text-white shadow-xs'
-                          : 'text-slate-600 hover:bg-slate-100'
+                          ? 'bg-[#16243D] text-[#FAF8F4]'
+                          : 'text-[#5C6470] hover:bg-[#FAF8F4]'
                       }`}
                     >
                       {tab.label}
@@ -1430,22 +1485,27 @@ export default function EventExamConfigModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 md:px-7 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-200/80 rounded-xl transition-colors cursor-pointer"
-          >
-            Hủy
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black shadow-md shadow-blue-600/20 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
-          >
-            {saving ? 'Đang lưu...' : '💾 Lưu Cấu Hình & Đề Thi'}
-          </button>
+        <div className="px-5 py-4 md:px-7 bg-[#FAF8F4] border-t border-[#EAE4D9] flex items-center justify-between gap-3 shrink-0 flex-wrap">
+          <div className="text-[11px] text-[#646B78] font-tabular">
+            Tiến độ {activeTab}: <strong className="text-[#16243D]">{configuredCount}/40</strong> câu đã có đáp án
+          </div>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-5 py-2.5 text-xs font-semibold text-[#5C6470] bg-white hover:bg-[#F3EFE7] border border-[#DED6C6] rounded-xl transition-colors cursor-pointer"
+            >
+              Hủy
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="px-6 py-2.5 bg-[#16243D] hover:bg-[#1E3254] text-[#FAF8F4] rounded-xl text-xs font-bold shadow-[0_6px_16px_-6px_rgba(22,36,61,0.45)] transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
+            >
+              {saving ? 'Đang lưu...' : 'Lưu Cấu Hình & Đề Thi'}
+            </button>
+          </div>
         </div>
       </div>
 

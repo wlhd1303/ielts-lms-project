@@ -49,3 +49,97 @@ textarea {
 .animate-shimmer {
   animation: shimmer 1.5s infinite;
 }
+
+/* Academic Editorial Design System (scoped) */
+.editorial-scope {
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #162032;
+}
+
+.font-editorial {
+  font-family: 'Lora', Georgia, Cambria, 'Times New Roman', serif;
+}
+
+.font-tabular {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.editorial-paper {
+  background-color: #FAF8F4;
+  border-color: #E5DFD3;
+}
+
+.editorial-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E6E0D4;
+  box-shadow: 0 1px 2px rgba(22, 36, 61, 0.04), 0 8px 24px -12px rgba(22, 36, 61, 0.08);
+}
+
+.editorial-card-hover {
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.editorial-card-hover:hover {
+  transform: translateY(-2px);
+  border-color: #D2C9B8;
+  box-shadow: 0 4px 10px rgba(22, 36, 61, 0.06), 0 16px 32px -14px rgba(22, 36, 61, 0.14);
+}
+
+@keyframes editorialFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-editorial-in {
+  animation: editorialFadeUp 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes scaleUp {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-scaleUp {
+  animation: scaleUp 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slideUp {
+  animation: slideUp 0.22s ease-out both;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.18s ease-out both;
+}

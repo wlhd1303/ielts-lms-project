@@ -1,10 +1,22 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  bookingService, 
-  type EventLeaderboardData, 
+import {
+  bookingService,
+  type EventLeaderboardData,
   type EventLeaderboardItem,
-  type TestEventShift 
+  type TestEventShift,
 } from '../../services/bookingService';
+import {
+  AlertTriangleIcon,
+  AwardIcon,
+  CloseIcon,
+  DownloadIcon,
+  EyeIcon,
+  LockIcon,
+  RefreshIcon,
+  SearchIcon,
+  SparkleIcon,
+  TrophyIcon,
+} from '../admin/exam/ExamIcons';
 
 interface EventLeaderboardModalProps {
   eventId: number;
@@ -19,7 +31,7 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
   isOpen,
   onClose,
   isAdmin = false,
-  shifts = []
+  shifts = [],
 }) => {
   const [data, setData] = useState<EventLeaderboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -81,7 +93,6 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  // Toggle Visibility (Admin)
   const handleToggleVisibility = async () => {
     if (!data) return;
     try {
@@ -89,8 +100,8 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
       setActionError(null);
       const nextState = !data.isPublic;
       const res = await bookingService.toggleLeaderboardVisibilityAdmin(eventId, nextState);
-      setData(prev => prev ? { ...prev, isPublic: res.isPublic } : null);
-      showToast(res.isPublic ? '🟢 Đã CÔNG KHAI Bảng Xếp Hạng cho học viên!' : '🔒 Đã ẨN Bảng Xếp Hạng tạm thời.');
+      setData((prev) => (prev ? { ...prev, isPublic: res.isPublic } : null));
+      showToast(res.isPublic ? 'Đã công khai Bảng Xếp Hạng cho học viên.' : 'Đã tạm ẩn Bảng Xếp Hạng.');
     } catch (err: any) {
       setActionError('Lỗi cập nhật trạng thái: ' + (err?.response?.data?.message || err.message));
     } finally {
@@ -98,14 +109,13 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
     }
   };
 
-  // Regrade All (Admin)
   const executeRegradeAll = async () => {
     setPendingConfirmAction(null);
     try {
       setActionLoading(true);
       setActionError(null);
       const res = await bookingService.regradeAllAdmin(eventId);
-      showToast(`🎉 Đã chấm lại thành công ${res.count} bài thi! Bảng điểm đã tự cập nhật.`);
+      showToast(`Đã chấm lại thành công ${res.count} bài thi. Bảng điểm đã được cập nhật.`);
       await fetchLeaderboard();
     } catch (err: any) {
       setActionError('Lỗi chấm lại: ' + (err?.response?.data?.message || err.message));
@@ -114,7 +124,6 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
     }
   };
 
-  // Export CSV (Admin)
   const handleExportCsv = async () => {
     try {
       setActionLoading(true);
@@ -128,7 +137,7 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
       a.click();
       a.remove();
       window.setTimeout(() => window.URL.revokeObjectURL(url), 60000);
-      showToast('📥 Đã xuất file CSV thành công!');
+      showToast('Đã xuất file CSV thành công.');
     } catch (err: any) {
       setActionError('Lỗi xuất file CSV: ' + (err?.response?.data?.message || err.message));
     } finally {
@@ -138,10 +147,9 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
 
   if (!isOpen) return null;
 
-  const effectiveShifts = shifts.length > 0 ? shifts : (data?.shifts || []);
+  const effectiveShifts = shifts.length > 0 ? shifts : data?.shifts || [];
 
-  // Lọc theo search term
-  const filteredRankings = (data?.rankings || []).filter(item => {
+  const filteredRankings = (data?.rankings || []).filter((item) => {
     if (!searchTerm.trim()) return true;
     const term = searchTerm.toLowerCase();
     return (
@@ -169,67 +177,101 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
     return '-';
   };
 
+  const getBandBadge = (scoreStr: string) => {
+    const score = Number(scoreStr);
+    if (Number.isNaN(score)) return 'bg-[#F3EFE7] text-[#5C6470] border-[#DED6C6]';
+    if (score >= 8.0) return 'bg-[#FCF5E6] text-[#8A4B11] border-[#E8CF96]';
+    if (score >= 7.0) return 'bg-[#E9F4F0] text-[#146C53] border-[#BBDAD0]';
+    if (score >= 6.0) return 'bg-[#ECF2FA] text-[#1E4D8C] border-[#C3D4EC]';
+    return 'bg-[#F3EFE7] text-[#3E3A32] border-[#DCD3C2]';
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 md:p-4 bg-slate-950/70 backdrop-blur-sm animate-fadeIn">
-      {/* Toast notification */}
+    <div className="editorial-scope fixed inset-0 z-50 flex items-center justify-center p-2 md:p-5 bg-[#0F182A]/75 backdrop-blur-xs animate-fadeIn">
       {toastMessage && (
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-60 px-5 py-2.5 bg-slate-900 text-white font-bold text-xs md:text-sm rounded-2xl shadow-xl border border-slate-700 flex items-center gap-2 animate-bounce">
-          <span>✨</span>
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-60 px-5 py-2.5 bg-[#16243D] text-[#FAF8F4] font-semibold text-xs md:text-sm rounded-2xl shadow-xl border border-[#E3B86A]/40 inline-flex items-center gap-2 animate-slideUp">
+          <SparkleIcon className="w-4 h-4 text-[#E3B86A]" />
           <span>{toastMessage}</span>
         </div>
       )}
 
-      <div className="bg-white w-full max-w-4xl h-[92vh] max-h-[850px] rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-slate-200">
-        
-        {/* HEADER MODAL */}
-        <div className="p-4 md:p-5 bg-slate-900 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex items-center justify-between shrink-0 border-b border-indigo-900/50 shadow-md">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 md:w-12 md:h-12 rounded-2xl bg-amber-400/20 border border-amber-400/30 flex items-center justify-center text-xl md:text-2xl shadow-inner">
-              🏆
+      <div className="bg-[#FAF8F4] w-full max-w-4xl h-[92vh] max-h-[860px] rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-[#DED6C6] animate-scaleUp">
+        {/* OXFORD NAVY HEADER */}
+        <div className="px-5 py-4 md:px-7 md:py-5 bg-[#16243D] text-[#FAF8F4] flex items-center justify-between gap-4 shrink-0 border-b border-[#B46212]/40">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 md:w-12 md:h-12 rounded-2xl bg-[#E3B86A]/15 border border-[#E3B86A]/40 flex items-center justify-center text-[#E3B86A] shrink-0">
+              <TrophyIcon className="w-6 h-6" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/30">
-                  {data?.skillType === 'BOTH' ? 'IELTS 2 Kỹ Năng' : data?.skillType === 'READING' ? 'IELTS Reading' : 'IELTS Listening'}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-[0.12em] bg-[#E3B86A]/15 text-[#F1D59B] border border-[#E3B86A]/35">
+                  {data?.skillType === 'BOTH'
+                    ? 'IELTS 2 Kỹ Năng'
+                    : data?.skillType === 'READING'
+                    ? 'IELTS Reading'
+                    : 'IELTS Listening'}
                 </span>
                 {data && (
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                    data.isPublic ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
-                  }`}>
-                    {data.isPublic ? '🟢 Đã Công Bố' : '🔒 Đang Tạm Ẩn'}
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                      data.isPublic
+                        ? 'bg-[#146C53]/30 text-[#9FE0CA] border-[#146C53]/50'
+                        : 'bg-[#B46212]/25 text-[#F4D0A4] border-[#B46212]/45'
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        data.isPublic ? 'bg-[#4ADE80]' : 'bg-[#F59E0B]'
+                      }`}
+                    />
+                    {data.isPublic ? 'Đã công bố' : 'Đang tạm ẩn'}
                   </span>
                 )}
               </div>
-              <h2 className="text-base md:text-lg font-black text-white mt-0.5 line-clamp-1">
-                Bảng Xếp Hạng: {data?.eventTitle || 'Kỳ Thi Thử IELTS'}
+              <h2 className="font-editorial text-lg md:text-xl font-bold text-white mt-1 line-clamp-1">
+                {data?.eventTitle || 'Bảng Xếp Hạng Kỳ Thi Thử'}
               </h2>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center transition-all cursor-pointer text-sm"
+            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-[#D4DCEA] hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            aria-label="Đóng bảng xếp hạng"
           >
-            ✕
+            <CloseIcon className="w-4 h-4" />
           </button>
         </div>
 
-        {/* ADMIN ACTION TOOLBAR (NẾU LÀ ADMIN) */}
+        {/* ADMIN ACTION TOOLBAR */}
         {isAdmin && data && (
-          <div className="px-4 py-2.5 bg-indigo-50/80 border-b border-indigo-100 flex items-center justify-between gap-2 shrink-0 flex-wrap">
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold text-indigo-950 uppercase tracking-wider">🛠️ Quản trị viên:</span>
+          <div className="px-5 py-3 bg-[#F3EFE7] border-b border-[#E5DFD3] flex items-center justify-between gap-2 shrink-0 flex-wrap">
+            <div className="flex items-center gap-2.5">
+              <span className="text-[10px] font-bold text-[#646B78] uppercase tracking-[0.12em]">
+                Điều hành:
+              </span>
               <button
                 type="button"
                 onClick={handleToggleVisibility}
                 disabled={actionLoading}
-                className={`px-3 py-1 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shadow-xs ${
-                  data.isPublic 
-                    ? 'bg-rose-600 hover:bg-rose-700 text-white' 
-                    : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50 ${
+                  data.isPublic
+                    ? 'bg-[#A62C3B] hover:bg-[#8E2431] text-white'
+                    : 'bg-[#146C53] hover:bg-[#105743] text-white'
                 }`}
               >
-                <span>{data.isPublic ? '🔒 Ẩn Bảng Điểm' : '🟢 Công Khai Cho Học Viên'}</span>
+                {data.isPublic ? (
+                  <>
+                    <LockIcon className="w-3.5 h-3.5" />
+                    <span>Ẩn bảng điểm</span>
+                  </>
+                ) : (
+                  <>
+                    <EyeIcon className="w-3.5 h-3.5" />
+                    <span>Công khai cho học viên</span>
+                  </>
+                )}
               </button>
             </div>
 
@@ -238,36 +280,39 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
                 type="button"
                 onClick={() => setPendingConfirmAction('regrade')}
                 disabled={actionLoading}
-                className="px-3 py-1 rounded-xl text-xs font-bold bg-white text-indigo-700 border border-indigo-200 hover:bg-indigo-100/70 transition-all cursor-pointer flex items-center gap-1 shadow-2xs"
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-[#16243D] border border-[#DED6C6] hover:bg-[#FAF8F4] transition-all cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
                 title="Chấm lại toàn bộ thí sinh theo đáp án đúng mới nhất"
               >
-                <span>🔄 Chấm Lại Toàn Bộ</span>
+                <RefreshIcon className="w-3.5 h-3.5" />
+                <span>Chấm lại toàn bộ</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleExportCsv}
                 disabled={actionLoading}
-                className="px-3 py-1 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white transition-all cursor-pointer flex items-center gap-1 shadow-xs"
+                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#146C53] hover:bg-[#105743] text-white transition-all cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
               >
-                <span>📊 Xuất Excel/CSV</span>
+                <DownloadIcon className="w-3.5 h-3.5" />
+                <span>Xuất CSV</span>
               </button>
             </div>
           </div>
         )}
 
-        {/* INLINE CONFIRMATION BANNER (SAFARI/WEBVIEW SAFE) */}
+        {/* INLINE CONFIRMATION BANNER */}
         {pendingConfirmAction === 'regrade' && (
-          <div className="px-4 py-2.5 bg-amber-50 border-b border-amber-200 flex items-center justify-between gap-2 shrink-0 flex-wrap">
-            <span className="text-xs font-bold text-amber-950">
-              ⚠️ Bạn có chắc chắn muốn chấm lại toàn bộ bài thi của đợt này theo đáp án mới nhất?
+          <div className="px-5 py-3 bg-[#FCF2E6] border-b border-[#ECCBA2] flex items-center justify-between gap-2 shrink-0 flex-wrap">
+            <span className="text-xs font-semibold text-[#8A4B11] inline-flex items-center gap-2">
+              <AlertTriangleIcon className="w-4 h-4 shrink-0" />
+              Chấm lại toàn bộ bài thi của đợt này theo đáp án mới nhất?
             </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setPendingConfirmAction(null)}
                 disabled={actionLoading}
-                className="px-3 py-1 rounded-xl text-xs font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 cursor-pointer"
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-[#5C6470] border border-[#E5DFD3] hover:bg-[#FAF8F4] cursor-pointer"
               >
                 Hủy
               </button>
@@ -275,7 +320,7 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
                 type="button"
                 onClick={executeRegradeAll}
                 disabled={actionLoading}
-                className="px-3 py-1 rounded-xl text-xs font-black bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#16243D] hover:bg-[#1E3254] text-white cursor-pointer"
               >
                 Xác nhận chấm lại
               </button>
@@ -285,28 +330,32 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
 
         {/* INLINE ACTION ERROR BANNER */}
         {actionError && (
-          <div className="px-4 py-2 bg-rose-50 border-b border-rose-200 flex items-center justify-between gap-2 shrink-0">
-            <span className="text-xs font-bold text-rose-700">⚠️ {actionError}</span>
+          <div className="px-5 py-2.5 bg-[#FBECEE] border-b border-[#EBC3C9] flex items-center justify-between gap-2 shrink-0">
+            <span className="text-xs font-semibold text-[#A62C3B] inline-flex items-center gap-1.5">
+              <AlertTriangleIcon className="w-3.5 h-3.5 shrink-0" />
+              {actionError}
+            </span>
             <button
               type="button"
               onClick={() => setActionError(null)}
-              className="text-xs font-bold text-rose-600 hover:bg-rose-100 px-2 py-0.5 rounded-lg cursor-pointer"
+              className="text-xs font-bold text-[#A62C3B] hover:opacity-75 p-1 rounded-lg cursor-pointer"
             >
-              ✕
+              <CloseIcon className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
 
-        {/* BỘ LỌC CA THI & KỸ NĂNG + TÌM KIẾM */}
-        <div className="p-3 md:px-5 md:py-3 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0 flex-wrap">
+        {/* FILTERS & SEARCH */}
+        <div className="px-5 py-3 bg-white border-b border-[#EAE4D9] flex items-center justify-between gap-3 shrink-0 flex-wrap">
           <div className="flex items-center gap-2 flex-wrap">
-            {/* Lọc Ca Thi */}
-            <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs">
+            <div className="flex items-center gap-1 bg-[#F3EFE7] p-1 rounded-xl border border-[#E5DFD3]">
               <button
                 type="button"
                 onClick={() => setSelectedShiftId(undefined)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  selectedShiftId === undefined ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  selectedShiftId === undefined
+                    ? 'bg-[#16243D] text-[#FAF8F4]'
+                    : 'text-[#5C6470] hover:text-[#16243D]'
                 }`}
               >
                 Tất cả ca
@@ -316,8 +365,10 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
                   key={sh.id}
                   type="button"
                   onClick={() => setSelectedShiftId(sh.id)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    selectedShiftId === sh.id ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    selectedShiftId === sh.id
+                      ? 'bg-[#16243D] text-[#FAF8F4]'
+                      : 'text-[#5C6470] hover:text-[#16243D]'
                   }`}
                 >
                   {sh.shiftName}
@@ -325,16 +376,17 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
               ))}
             </div>
 
-            {/* Lọc Kỹ Năng nếu là thi cả 2 kỹ năng */}
             {data?.skillType === 'BOTH' && (
-              <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs">
+              <div className="flex items-center gap-1 bg-[#F3EFE7] p-1 rounded-xl border border-[#E5DFD3]">
                 {(['OVERALL', 'READING', 'LISTENING'] as const).map((sk) => (
                   <button
                     key={sk}
                     type="button"
                     onClick={() => setSelectedSkill(sk)}
-                    className={`px-2 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      selectedSkill === sk ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                      selectedSkill === sk
+                        ? 'bg-white text-[#16243D] shadow-2xs border border-[#E5DFD3]'
+                        : 'text-[#5C6470] hover:text-[#16243D] border border-transparent'
                     }`}
                   >
                     {sk === 'OVERALL' ? 'Overall' : sk === 'READING' ? 'Reading' : 'Listening'}
@@ -344,290 +396,317 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
             )}
           </div>
 
-          {/* Ô Tìm Kiếm */}
-          <div className="relative flex-1 min-w-[180px] max-w-xs">
+          <div className="relative flex-1 min-w-[190px] max-w-xs">
+            <SearchIcon className="w-3.5 h-3.5 text-[#8A909B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
-              placeholder="🔍 Tìm tên thí sinh..."
+              placeholder="Tìm tên thí sinh..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-3 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl outline-none focus:border-indigo-500 font-medium"
+              className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] rounded-xl outline-none focus:border-[#16243D] font-medium text-[#16243D]"
             />
           </div>
         </div>
 
-        {/* NỘI DUNG CHÍNH (SCROLLABLE) */}
-        <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 custom-scrollbar bg-slate-50/50">
+        {/* SCROLLABLE BODY */}
+        <div className="flex-1 overflow-y-auto p-5 md:p-6 space-y-6 custom-scrollbar">
           {loading ? (
             <div className="h-64 flex flex-col items-center justify-center space-y-3">
-              <div className="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
-              <p className="text-xs font-bold text-slate-500">Đang tổng hợp điểm số và xếp hạng...</p>
+              <div className="w-9 h-9 border-3 border-[#16243D] border-t-transparent rounded-full animate-spin" />
+              <p className="text-xs font-semibold text-[#5C6470]">Đang tổng hợp điểm số và xếp hạng...</p>
             </div>
           ) : error ? (
-            <div className="p-6 bg-rose-50 border border-rose-200 rounded-2xl text-center space-y-2">
-              <span className="text-3xl">⚠️</span>
-              <p className="text-xs font-bold text-rose-700">{error}</p>
+            <div className="p-6 bg-[#FBECEE] border border-[#EBC3C9] rounded-2xl text-center space-y-3">
+              <AlertTriangleIcon className="w-8 h-8 text-[#A62C3B] mx-auto" />
+              <p className="text-xs font-semibold text-[#A62C3B]">{error}</p>
               <button
+                type="button"
                 onClick={fetchLeaderboard}
-                className="px-4 py-1.5 bg-rose-600 text-white rounded-xl text-xs font-bold hover:bg-rose-700 transition-all cursor-pointer"
+                className="px-4 py-1.5 bg-[#A62C3B] text-white rounded-xl text-xs font-bold hover:bg-[#8E2431] transition-all cursor-pointer"
               >
-                Tải Lại
+                Tải lại
               </button>
             </div>
           ) : !data?.isPublic && !isAdmin ? (
-            /* TRẠNG THÁI ẨN BẢNG ĐIỂM DÀNH CHO HỌC VIÊN */
             <div className="h-full flex flex-col items-center justify-center p-8 text-center space-y-4">
-              <div className="w-20 h-20 rounded-3xl bg-amber-100 text-amber-700 flex items-center justify-center text-4xl shadow-inner">
-                🔒
+              <div className="w-16 h-16 rounded-2xl bg-[#FCF2E6] border border-[#ECCBA2] text-[#B46212] flex items-center justify-center">
+                <LockIcon className="w-7 h-7" />
               </div>
-              <div className="space-y-1 max-w-md">
-                <h3 className="text-base font-black text-slate-800">Bảng Xếp Hạng Đang Được Cập Nhật</h3>
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  Ban giám khảo đang tổng hợp kết quả bài thi của các ca. Bảng xếp hạng chính thức sẽ được công bố ngay sau khi hoàn tất!
+              <div className="space-y-1.5 max-w-md">
+                <h3 className="font-editorial text-xl font-bold text-[#16243D]">
+                  Bảng Xếp Hạng Đang Được Cập Nhật
+                </h3>
+                <p className="text-xs text-[#646B78] leading-relaxed">
+                  Ban giám khảo đang tổng hợp kết quả bài thi của các ca. Bảng xếp hạng chính thức sẽ được công bố ngay sau khi hoàn tất.
                 </p>
               </div>
 
-              {/* Nếu học viên đã nộp bài, vẫn hiển thị điểm cá nhân an tâm */}
               {data?.myRank && (
-                <div className="p-4 bg-white border border-slate-200 rounded-2xl shadow-sm text-left w-full max-w-sm space-y-2">
-                  <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Bài thi của bạn:</div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-black text-slate-800">{data.myRank.fullName}</span>
-                    <span className="px-3 py-1 bg-indigo-50 text-indigo-700 font-black rounded-xl text-sm border border-indigo-200">
+                <div className="editorial-card p-4 rounded-2xl text-left w-full max-w-sm space-y-2">
+                  <div className="text-[10px] font-bold text-[#8A909B] uppercase tracking-wider">
+                    Bài thi của bạn
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-[#16243D]">{data.myRank.fullName}</span>
+                    <span className="font-editorial font-tabular px-3 py-1 bg-[#16243D] text-[#F1D59B] font-bold rounded-xl text-sm">
                       Band {getScoreDisplay(data.myRank)}
                     </span>
                   </div>
-                  <div className="text-xs text-slate-500">
-                    Đúng: <strong className="text-slate-800">{data.myRank.correctCount}/{data.myRank.totalQuestions || 40} câu</strong> • Thời gian: <strong className="text-slate-800">{data.myRank.durationMinutes} phút</strong>
+                  <div className="text-xs text-[#5C6470] font-tabular">
+                    Đúng: <strong className="text-[#16243D]">{data.myRank.correctCount}/{data.myRank.totalQuestions || 40}</strong> · {data.myRank.durationMinutes} phút
                   </div>
                 </div>
               )}
             </div>
           ) : (data?.rankings?.length || 0) > 0 && filteredRankings.length === 0 ? (
-            <div className="h-64 flex flex-col items-center justify-center text-center p-6 space-y-2 bg-white rounded-2xl border border-slate-200">
-              <span className="text-4xl opacity-50">🔍</span>
-              <h4 className="text-sm font-black text-slate-700">Không tìm thấy thí sinh phù hợp với từ khóa tìm kiếm</h4>
-              <p className="text-xs text-slate-400 max-w-xs">Vui lòng thử lại với họ tên hoặc tên tài khoản khác.</p>
+            <div className="h-64 flex flex-col items-center justify-center text-center p-6 space-y-2 editorial-card rounded-2xl">
+              <SearchIcon className="w-8 h-8 text-[#B8B0A0]" />
+              <h4 className="font-editorial text-base font-bold text-[#16243D]">
+                Không tìm thấy thí sinh phù hợp
+              </h4>
+              <p className="text-xs text-[#7A818E] max-w-xs">
+                Vui lòng thử lại với họ tên hoặc tên tài khoản khác.
+              </p>
             </div>
           ) : filteredRankings.length === 0 ? (
-            <div className="h-64 flex flex-col items-center justify-center text-center p-6 space-y-2 bg-white rounded-2xl border border-slate-200">
-              <span className="text-4xl opacity-50">📝</span>
-              <h4 className="text-sm font-black text-slate-700">Chưa có thí sinh nộp bài</h4>
-              <p className="text-xs text-slate-400 max-w-xs">Chưa có kết quả bài làm nào được ghi nhận cho ca thi hoặc bộ lọc đã chọn.</p>
+            <div className="h-64 flex flex-col items-center justify-center text-center p-6 space-y-2 editorial-card rounded-2xl">
+              <AwardIcon className="w-8 h-8 text-[#B8B0A0]" />
+              <h4 className="font-editorial text-base font-bold text-[#16243D]">
+                Chưa có thí sinh nộp bài
+              </h4>
+              <p className="text-xs text-[#7A818E] max-w-xs">
+                Chưa có kết quả bài làm nào được ghi nhận cho ca thi hoặc bộ lọc đã chọn.
+              </p>
             </div>
           ) : (
             <>
-              {/* THỐNG KÊ NHANH (HEADER STATS) */}
+              {/* SUMMARY STATS */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-3.5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase">Thí sinh nộp bài</div>
-                  <div className="text-xl font-black text-slate-800 mt-0.5">{data?.totalParticipants || 0}</div>
+                <div className="editorial-card p-3.5 rounded-2xl">
+                  <div className="text-[10px] font-bold text-[#8A909B] uppercase tracking-wider">
+                    Thí sinh nộp bài
+                  </div>
+                  <div className="font-editorial font-tabular text-2xl font-bold text-[#16243D] mt-1 leading-none">
+                    {data?.totalParticipants || 0}
+                  </div>
                 </div>
-                <div className="p-3.5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase">Điểm cao nhất</div>
-                  <div className="text-xl font-black text-emerald-600 mt-0.5">{data?.highestScore?.toFixed(1) || '0.0'}</div>
+                <div className="editorial-card p-3.5 rounded-2xl">
+                  <div className="text-[10px] font-bold text-[#146C53] uppercase tracking-wider">
+                    Điểm cao nhất
+                  </div>
+                  <div className="font-editorial font-tabular text-2xl font-bold text-[#146C53] mt-1 leading-none">
+                    {data?.highestScore?.toFixed(1) || '0.0'}
+                  </div>
                 </div>
-                <div className="p-3.5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase">Điểm trung bình</div>
-                  <div className="text-xl font-black text-indigo-600 mt-0.5">{data?.averageScore?.toFixed(1) || '0.0'}</div>
+                <div className="editorial-card p-3.5 rounded-2xl">
+                  <div className="text-[10px] font-bold text-[#1E4D8C] uppercase tracking-wider">
+                    Điểm trung bình
+                  </div>
+                  <div className="font-editorial font-tabular text-2xl font-bold text-[#1E4D8C] mt-1 leading-none">
+                    {data?.averageScore?.toFixed(1) || '0.0'}
+                  </div>
                 </div>
-                <div className="p-3.5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase">Kỹ năng</div>
-                  <div className="text-xl font-black text-slate-800 mt-0.5">{selectedSkill}</div>
+                <div className="rounded-2xl p-3.5 bg-[#16243D] text-white">
+                  <div className="text-[10px] font-bold text-[#E3B86A] uppercase tracking-wider">
+                    Kỹ năng xếp hạng
+                  </div>
+                  <div className="font-editorial text-xl font-bold text-white mt-1 leading-none">
+                    {selectedSkill}
+                  </div>
                 </div>
               </div>
 
-              {/* BỤC VINH DANH TOP 3 (PODIUM) */}
+              {/* ARCHITECTURAL EDITORIAL PODIUM */}
               {data?.topThree && data.topThree.length > 0 && !searchTerm.trim() && (
-                <div className="pt-4 pb-2">
-                  <div className="text-center mb-4">
-                    <span className="text-[11px] font-black text-amber-600 uppercase tracking-widest bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
-                      ✨ Bục Vinh Danh Xuất Sắc ✨
+                <div className="editorial-card rounded-3xl p-5 md:p-6 bg-white">
+                  <div className="text-center mb-5">
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#9A530E] bg-[#FCF5E6] px-3.5 py-1 rounded-full border border-[#E8CF96]">
+                      <AwardIcon className="w-3.5 h-3.5" />
+                      Bục Vinh Danh Xuất Sắc
                     </span>
                   </div>
 
-                  <div className="flex items-end justify-center gap-2 md:gap-4 max-w-xl mx-auto px-2">
-                    
-                    {/* HẠNG 2: Á QUÂN 1 (BẠC) */}
+                  <div className="flex items-end justify-center gap-3 md:gap-5 max-w-xl mx-auto">
+                    {/* #2 SILVER */}
                     {data.topThree[1] && (
                       <div className="flex-1 flex flex-col items-center">
-                        <div className="w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-gradient-to-tr from-slate-200 to-slate-400 p-0.5 shadow-md flex items-center justify-center relative">
-                          <span className="text-xl">🥈</span>
-                          <span className="absolute -top-2 -right-2 px-1.5 py-0.5 bg-slate-700 text-white text-[10px] font-black rounded-full shadow-xs">
-                            #2
-                          </span>
-                        </div>
-                        <div className="mt-2 text-center w-full">
-                          <div className="text-xs font-black text-slate-800 line-clamp-1">{data.topThree[1].fullName}</div>
-                          <div className="text-xs font-black text-slate-600">Band {getScoreDisplay(data.topThree[1])}</div>
-                          <div className="text-[10px] text-slate-400">{data.topThree[1].correctCount}/{data.topThree[1].totalQuestions || 40} • {data.topThree[1].durationMinutes}p</div>
-                        </div>
-                        {/* Cột bục */}
-                        <div className="w-full h-20 md:h-24 bg-gradient-to-t from-slate-200 to-slate-100 rounded-t-2xl border-t border-x border-slate-300 mt-2 flex items-center justify-center font-black text-slate-500 text-lg shadow-inner">
+                        <div className="w-12 h-12 rounded-2xl bg-[#EEF1F5] border-2 border-[#B8C2D1] text-[#334155] flex items-center justify-center font-editorial font-bold text-lg shadow-xs">
                           2
                         </div>
+                        <div className="mt-2.5 text-center w-full">
+                          <div className="text-xs font-bold text-[#16243D] line-clamp-1">
+                            {data.topThree[1].fullName}
+                          </div>
+                          <div className="font-editorial font-tabular text-base font-bold text-[#475569]">
+                            {getScoreDisplay(data.topThree[1])}
+                          </div>
+                          <div className="font-tabular text-[10px] text-[#7A818E]">
+                            {data.topThree[1].correctCount}/{data.topThree[1].totalQuestions || 40} · {data.topThree[1].durationMinutes}p
+                          </div>
+                        </div>
+                        <div className="w-full h-18 md:h-22 mt-2.5 rounded-t-2xl bg-[#F3F5F8] border-t-4 border-t-[#94A3B8] border-x border-[#E2E8F0] flex items-center justify-center font-editorial text-xl font-bold text-[#64748B]">
+                          II
+                        </div>
                       </div>
                     )}
 
-                    {/* HẠNG 1: QUÁN QUÂN (VÀNG) */}
+                    {/* #1 GOLD */}
                     {data.topThree[0] && (
                       <div className="flex-1 flex flex-col items-center">
-                        <div className="text-xl animate-bounce">👑</div>
-                        <div className="w-14 h-14 md:w-18 md:h-18 rounded-3xl bg-gradient-to-tr from-amber-400 via-yellow-300 to-amber-500 p-1 shadow-lg shadow-amber-500/20 flex items-center justify-center relative ring-4 ring-amber-300/40">
-                          <span className="text-2xl md:text-3xl">🥇</span>
-                          <span className="absolute -top-2 -right-2 px-2 py-0.5 bg-amber-600 text-white text-[10px] font-black rounded-full shadow-xs">
-                            #1
-                          </span>
+                        <div className="w-14 h-14 rounded-2xl bg-[#16243D] border-2 border-[#E3B86A] text-[#F1D59B] flex items-center justify-center shadow-[0_8px_20px_-6px_rgba(22,36,61,0.45)]">
+                          <TrophyIcon className="w-7 h-7" />
                         </div>
-                        <div className="mt-2 text-center w-full">
-                          <div className="text-xs md:text-sm font-black text-amber-950 line-clamp-1">{data.topThree[0].fullName}</div>
-                          <div className="text-sm font-black text-amber-600">Band {getScoreDisplay(data.topThree[0])}</div>
-                          <div className="text-[10px] text-slate-500">{data.topThree[0].correctCount}/{data.topThree[0].totalQuestions || 40} • {data.topThree[0].durationMinutes}p</div>
+                        <div className="mt-2.5 text-center w-full">
+                          <div className="text-xs md:text-sm font-bold text-[#16243D] line-clamp-1">
+                            {data.topThree[0].fullName}
+                          </div>
+                          <div className="font-editorial font-tabular text-xl font-bold text-[#9A530E]">
+                            Band {getScoreDisplay(data.topThree[0])}
+                          </div>
+                          <div className="font-tabular text-[10px] text-[#646B78]">
+                            {data.topThree[0].correctCount}/{data.topThree[0].totalQuestions || 40} · {data.topThree[0].durationMinutes}p
+                          </div>
                         </div>
-                        {/* Cột bục cao nhất */}
-                        <div className="w-full h-28 md:h-32 bg-gradient-to-t from-amber-200 via-amber-100 to-yellow-50 rounded-t-2xl border-t border-x border-amber-300 mt-2 flex items-center justify-center font-black text-amber-700 text-2xl shadow-inner">
-                          1
+                        <div className="w-full h-26 md:h-30 mt-2.5 rounded-t-2xl bg-[#FCF5E6] border-t-4 border-t-[#B46212] border-x border-[#E8CF96] flex items-center justify-center font-editorial text-3xl font-bold text-[#9A530E]">
+                          I
                         </div>
                       </div>
                     )}
 
-                    {/* HẠNG 3: Á QUÂN 2 (ĐỒNG) */}
+                    {/* #3 BRONZE */}
                     {data.topThree[2] && (
                       <div className="flex-1 flex flex-col items-center">
-                        <div className="w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-gradient-to-tr from-amber-700 to-amber-500 p-0.5 shadow-md flex items-center justify-center relative">
-                          <span className="text-xl">🥉</span>
-                          <span className="absolute -top-2 -right-2 px-1.5 py-0.5 bg-amber-800 text-white text-[10px] font-black rounded-full shadow-xs">
-                            #3
-                          </span>
-                        </div>
-                        <div className="mt-2 text-center w-full">
-                          <div className="text-xs font-black text-slate-800 line-clamp-1">{data.topThree[2].fullName}</div>
-                          <div className="text-xs font-black text-amber-800">Band {getScoreDisplay(data.topThree[2])}</div>
-                          <div className="text-[10px] text-slate-400">{data.topThree[2].correctCount}/{data.topThree[2].totalQuestions || 40} • {data.topThree[2].durationMinutes}p</div>
-                        </div>
-                        {/* Cột bục */}
-                        <div className="w-full h-16 md:h-20 bg-gradient-to-t from-amber-100 to-orange-50 rounded-t-2xl border-t border-x border-amber-200 mt-2 flex items-center justify-center font-black text-amber-800 text-lg shadow-inner">
+                        <div className="w-12 h-12 rounded-2xl bg-[#F8EFE6] border-2 border-[#C79367] text-[#8A4B11] flex items-center justify-center font-editorial font-bold text-lg shadow-xs">
                           3
+                        </div>
+                        <div className="mt-2.5 text-center w-full">
+                          <div className="text-xs font-bold text-[#16243D] line-clamp-1">
+                            {data.topThree[2].fullName}
+                          </div>
+                          <div className="font-editorial font-tabular text-base font-bold text-[#8A4B11]">
+                            {getScoreDisplay(data.topThree[2])}
+                          </div>
+                          <div className="font-tabular text-[10px] text-[#7A818E]">
+                            {data.topThree[2].correctCount}/{data.topThree[2].totalQuestions || 40} · {data.topThree[2].durationMinutes}p
+                          </div>
+                        </div>
+                        <div className="w-full h-14 md:h-16 mt-2.5 rounded-t-2xl bg-[#F7EFE8] border-t-4 border-t-[#B87C4B] border-x border-[#E6D3C1] flex items-center justify-center font-editorial text-lg font-bold text-[#9C6539]">
+                          III
                         </div>
                       </div>
                     )}
-
                   </div>
                 </div>
               )}
 
-              {/* BẢNG CHI TIẾT THỨ HẠNG (RANKS) */}
-              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
-                <div className="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                  <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider">
-                    📋 Danh Sách Toàn Bộ Thí Sinh ({filteredRankings.length})
+              {/* RANKINGS TABLE */}
+              <div className="editorial-card rounded-2xl overflow-hidden">
+                <div className="px-4 py-3 bg-[#FAF8F4] border-b border-[#EAE4D9] flex items-center justify-between flex-wrap gap-2">
+                  <h4 className="text-xs font-bold text-[#16243D] uppercase tracking-wider">
+                    Danh sách toàn bộ thí sinh ({filteredRankings.length})
                   </h4>
-                  <span className="text-[10px] text-slate-400">
-                    Sắp xếp theo: Điểm số ➔ Số câu đúng ➔ Thời gian nộp
+                  <span className="text-[10px] text-[#7A818E] font-medium">
+                    Ưu tiên: Điểm số → Số câu đúng → Thời gian nộp
                   </span>
                 </div>
 
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-slate-200 text-slate-400 text-[10px] font-bold uppercase tracking-wider bg-slate-50/50">
-                        <th className="py-2.5 px-3 text-center w-12">Hạng</th>
+                      <tr className="border-b border-[#EAE4D9] text-[#646B78] text-[10px] font-bold uppercase tracking-wider bg-[#F6F3EC]">
+                        <th className="py-2.5 px-3 text-center w-14">Hạng</th>
                         <th className="py-2.5 px-3">Thí sinh</th>
                         <th className="py-2.5 px-3">Ca thi</th>
-                        <th className="py-2.5 px-3 text-center">Số câu đúng</th>
+                        <th className="py-2.5 px-3 text-center">Câu đúng</th>
                         <th className="py-2.5 px-3 text-center">Thời gian</th>
-                        <th className="py-2.5 px-3 text-right">Band Score</th>
+                        <th className="py-2.5 px-4 text-right">Band Score</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-[#F0EBE1]">
                       {filteredRankings.map((item) => {
                         const isTop1 = item.rank === 1;
                         const isTop2 = item.rank === 2;
                         const isTop3 = item.rank === 3;
                         const isMe = item.isCurrentUser;
+                        const scoreStr = getScoreDisplay(item);
 
                         return (
                           <tr
                             key={item.registrationId}
                             className={`transition-colors ${
-                              isMe 
-                                ? 'bg-indigo-50/80 font-bold border-l-4 border-l-indigo-600' 
-                                : isTop1 
-                                  ? 'bg-amber-50/40 hover:bg-amber-50/70' 
-                                  : 'hover:bg-slate-50/80'
+                              isMe
+                                ? 'bg-[#ECF2FA]/75 font-semibold border-l-4 border-l-[#1E4D8C]'
+                                : isTop1
+                                ? 'bg-[#FCF5E6]/50 hover:bg-[#FCF5E6]/80'
+                                : 'hover:bg-[#FAF8F4]'
                             }`}
                           >
-                            {/* Cột Hạng */}
                             <td className="py-3 px-3 text-center">
                               {isTop1 ? (
-                                <span className="inline-block w-6 h-6 rounded-full bg-amber-400 text-amber-950 font-black text-xs leading-6 shadow-xs">
+                                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#16243D] text-[#F1D59B] font-editorial font-bold text-xs">
                                   1
                                 </span>
                               ) : isTop2 ? (
-                                <span className="inline-block w-6 h-6 rounded-full bg-slate-300 text-slate-800 font-black text-xs leading-6 shadow-xs">
+                                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#CBD5E1] text-[#1E293B] font-editorial font-bold text-xs">
                                   2
                                 </span>
                               ) : isTop3 ? (
-                                <span className="inline-block w-6 h-6 rounded-full bg-amber-700 text-white font-black text-xs leading-6 shadow-xs">
+                                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#C79367] text-white font-editorial font-bold text-xs">
                                   3
                                 </span>
                               ) : (
-                                <span className="font-bold text-slate-500">#{item.rank}</span>
+                                <span className="font-tabular font-semibold text-[#7A818E]">
+                                  #{item.rank}
+                                </span>
                               )}
                             </td>
 
-                            {/* Cột Tên Thí Sinh */}
                             <td className="py-3 px-3">
-                              <div className="flex items-center gap-2">
-                                <div className="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0">
+                              <div className="flex items-center gap-2.5">
+                                <div className="w-7 h-7 rounded-full bg-[#EFEAE0] text-[#16243D] font-editorial font-bold text-xs flex items-center justify-center shrink-0">
                                   {item.fullName ? item.fullName.charAt(0).toUpperCase() : 'U'}
                                 </div>
-                                <div>
-                                  <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                                    <span>{item.fullName}</span>
+                                <div className="min-w-0">
+                                  <div className="font-bold text-[#16243D] flex items-center gap-1.5">
+                                    <span className="truncate">{item.fullName}</span>
                                     {isMe && (
-                                      <span className="px-1.5 py-0.2 bg-indigo-600 text-white text-[9px] font-black rounded-md">
+                                      <span className="px-1.5 py-0.5 bg-[#1E4D8C] text-white text-[9px] font-bold rounded">
                                         BẠN
                                       </span>
                                     )}
                                   </div>
                                   {isAdmin && (item.phone || item.email) && (
-                                    <div className="text-[10px] text-slate-400">
-                                      {item.phone && <span>📞 {item.phone}</span>}
-                                      {item.email && <span className="ml-2">✉️ {item.email}</span>}
+                                    <div className="text-[10px] text-[#7A818E] font-tabular truncate">
+                                      {item.phone}
+                                      {item.phone && item.email ? ' · ' : ''}
+                                      {item.email}
                                     </div>
                                   )}
                                 </div>
                               </div>
                             </td>
 
-                            {/* Cột Ca Thi */}
-                            <td className="py-3 px-3 text-slate-600 font-medium">
-                              <span className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-md text-[11px]">
+                            <td className="py-3 px-3">
+                              <span className="px-2 py-0.5 bg-[#FAF8F4] border border-[#E5DFD3] text-[#5C6470] rounded-md text-[11px] font-medium">
                                 {item.shiftName}
                               </span>
                             </td>
 
-                            {/* Cột Số câu đúng */}
-                            <td className="py-3 px-3 text-center font-bold text-slate-700">
+                            <td className="py-3 px-3 text-center font-tabular font-semibold text-[#16243D]">
                               {item.correctCount}/{item.totalQuestions || 40}
                             </td>
 
-                            {/* Cột Thời gian */}
-                            <td className="py-3 px-3 text-center text-slate-500">
-                              {item.durationMinutes} phút
+                            <td className="py-3 px-3 text-center font-tabular text-[#646B78]">
+                              {item.durationMinutes}p
                             </td>
 
-                            {/* Cột Band Score */}
-                            <td className="py-3 px-3 text-right">
-                              <span className={`px-2.5 py-1 rounded-xl font-black text-xs inline-block ${
-                                Number(getScoreDisplay(item)) >= 8.0 
-                                  ? 'bg-amber-100 text-amber-900 border border-amber-300' 
-                                  : Number(getScoreDisplay(item)) >= 6.5 
-                                    ? 'bg-blue-100 text-blue-900 border border-blue-200' 
-                                    : 'bg-slate-100 text-slate-700'
-                              }`}>
-                                Band {getScoreDisplay(item)}
+                            <td className="py-3 px-4 text-right">
+                              <span
+                                className={`font-editorial font-tabular px-2.5 py-0.5 rounded-lg border font-bold text-xs inline-block ${getBandBadge(
+                                  scoreStr
+                                )}`}
+                              >
+                                Band {scoreStr}
                               </span>
                             </td>
                           </tr>
@@ -638,30 +717,37 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
                 </div>
               </div>
 
-              {/* PHÂN TÍCH CÂU HỎI BẪY (TOP 5 HARDEST QUESTIONS - CHỈ ADMIN HOẶC HIỂN THỊ KÈM) */}
+              {/* HARDEST QUESTIONS ANALYSIS */}
               {isAdmin && data?.topHardestQuestions && data.topHardestQuestions.length > 0 && (
-                <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-lg">🎯</span>
-                    <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider">
-                      Phân Tích Câu Hỏi Bẫy (Top câu có tỉ lệ sai cao nhất)
+                <div className="editorial-card rounded-2xl p-4 md:p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-bold text-[#16243D] uppercase tracking-wider inline-flex items-center gap-1.5">
+                      <AlertTriangleIcon className="w-4 h-4 text-[#A62C3B]" />
+                      <span>Phân tích câu hỏi có tỉ lệ sai cao nhất</span>
                     </h4>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
                     {data.topHardestQuestions.map((q) => (
-                      <div key={`${q.skill}_${q.questionNumber}`} className="p-3 bg-rose-50/60 border border-rose-100 rounded-xl flex items-center justify-between">
-                        <div>
-                          <div className="text-xs font-black text-rose-900">
-                            {q.skill} — Câu #{q.questionNumber}
-                          </div>
-                          <div className="text-[10px] text-slate-500">
-                            Sai: {q.wrongCount}/{q.totalAttempts} thí sinh
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <span className="px-2 py-0.5 bg-rose-600 text-white font-black text-xs rounded-lg">
+                      <div
+                        key={`${q.skill}_${q.questionNumber}`}
+                        className="p-3 bg-[#FEF8F9] border border-[#EBC3C9] rounded-xl space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-[#16243D]">
+                            {q.skill} · Câu #{q.questionNumber}
+                          </span>
+                          <span className="font-tabular px-2 py-0.5 bg-[#A62C3B] text-white font-bold text-[10px] rounded-full">
                             {q.wrongRate}% sai
                           </span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-[#F5D6DB] overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-[#A62C3B]"
+                            style={{ width: `${Math.min(100, q.wrongRate)}%` }}
+                          />
+                        </div>
+                        <div className="text-[10px] text-[#7A818E] font-tabular">
+                          Sai {q.wrongCount}/{q.totalAttempts} thí sinh
                         </div>
                       </div>
                     ))}
@@ -672,25 +758,28 @@ export const EventLeaderboardModal: React.FC<EventLeaderboardModalProps> = ({
           )}
         </div>
 
-        {/* THANH GHIM VỊ TRÍ CỦA TÔI (STICKY MY RANK BAR) */}
+        {/* STICKY MY RANK BAR */}
         {data?.myRank && data.isPublic && (
-          <div className="p-3 bg-indigo-950 bg-gradient-to-r from-indigo-900 to-slate-900 text-white flex items-center justify-between px-4 md:px-6 shrink-0 border-t border-indigo-800 shadow-lg">
-            <div className="flex items-center gap-3">
-              <span className="text-2xl">📌</span>
-              <div>
-                <div className="text-[10px] text-indigo-200 font-bold uppercase tracking-wider">Vị trí của bạn:</div>
-                <div className="text-xs md:text-sm font-black text-white">
-                  Hạng #{data.myRank.rank} / {data.totalParticipants} thí sinh • {data.myRank.correctCount}/{data.myRank.totalQuestions || 40} câu đúng • {data.myRank.durationMinutes} phút
+          <div className="px-5 py-3 bg-[#16243D] text-[#FAF8F4] flex items-center justify-between gap-3 shrink-0 border-t border-[#B46212]/40">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-8 h-8 rounded-xl bg-[#E3B86A]/15 text-[#E3B86A] flex items-center justify-center shrink-0">
+                <AwardIcon className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-[10px] text-[#D6C39A] font-bold uppercase tracking-wider">
+                  Vị trí của bạn
+                </div>
+                <div className="text-xs md:text-sm font-bold text-white font-tabular truncate">
+                  Hạng #{data.myRank.rank} / {data.totalParticipants} · {data.myRank.correctCount}/{data.myRank.totalQuestions || 40} câu đúng · {data.myRank.durationMinutes}p
                 </div>
               </div>
             </div>
 
-            <div className="px-3 py-1 bg-amber-400 text-slate-950 rounded-xl text-xs font-black shadow-sm">
-              Band {getScoreDisplay(data.myRank)} ⭐
+            <div className="font-editorial font-tabular px-3 py-1 bg-[#E3B86A] text-[#16243D] rounded-xl text-xs font-bold shrink-0">
+              Band {getScoreDisplay(data.myRank)}
             </div>
           </div>
         )}
-
       </div>
     </div>
   );
