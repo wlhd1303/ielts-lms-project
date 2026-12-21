@@ -828,7 +828,7 @@ export default function EventExamRoom() {
       await bookingService.resetMyExam(shiftIdNum);
       clearExamLocalStorage(regIdRef.current ?? examData?.registrationId);
       setQuestionHighlights({});
-      setPendingQuestionHighlights([]);
+      setPendingQuestionHL([]);
       setQuestionFloatingMenu({ x: 0, y: 0, visible: false });
       setAudioUseProxyFallback(false);
       setAudioLoadError(false);
@@ -868,7 +868,12 @@ export default function EventExamRoom() {
     : 'READING';
 
   const questionSheetRef = useRef<HTMLDivElement>(null);
+  const floatingToolbarRef = useRef<HTMLDivElement>(null);
+  const headerHighlightBtnRef = useRef<HTMLButtonElement>(null);
   const questionTouchTimerRef = useRef<number | null>(null);
+  const pendingQuestionHighlightsRef = useRef<PendingQuestionHighlight[]>([]);
+  const toolbarInteractingRef = useRef(false);
+  const lastTouchEndAtRef = useRef(0);
   const [questionHighlights, setQuestionHighlights] = useState<Record<string, HighlightRange[]>>({});
   const [pendingQuestionHighlights, setPendingQuestionHighlights] = useState<PendingQuestionHighlight[]>([]);
   const [questionFloatingMenu, setQuestionFloatingMenu] = useState<{ x: number; y: number; visible: boolean }>({
@@ -876,6 +881,11 @@ export default function EventExamRoom() {
     y: 0,
     visible: false,
   });
+
+  const setPendingQuestionHL = useCallback((items: PendingQuestionHighlight[]) => {
+    pendingQuestionHighlightsRef.current = items;
+    setPendingQuestionHighlights(items);
+  }, []);
 
   // Nạp lại highlights câu hỏi theo registrationId + kỹ năng
   useEffect(() => {
@@ -907,9 +917,9 @@ export default function EventExamRoom() {
     } catch {
       setQuestionHighlights({});
     }
-    setPendingQuestionHighlights([]);
+    setPendingQuestionHL([]);
     setQuestionFloatingMenu({ x: 0, y: 0, visible: false });
-  }, [regId, effectiveSkill, shiftIdNum]);
+  }, [regId, effectiveSkill, shiftIdNum, setPendingQuestionHL]);
 
   const persistQuestionHighlights = useCallback(
     (nextMap: Record<string, HighlightRange[]>) => {
@@ -953,26 +963,26 @@ export default function EventExamRoom() {
   const detectQuestionSelection = useCallback(() => {
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || sel.rangeCount === 0 || !sel.toString().trim()) {
-      setPendingQuestionHighlights([]);
+      setPendingQuestionHL([]);
       setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
       return;
     }
 
     const range = sel.getRangeAt(0);
     if (!questionSheetRef.current?.contains(range.commonAncestorContainer)) {
-      setPendingQuestionHighlights([]);
+      setPendingQuestionHL([]);
       setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
       return;
     }
 
     const items = collectSelectedQuestionItems(range);
     if (items.length === 0) {
-      setPendingQuestionHighlights([]);
+      setPendingQuestionHL([]);
       setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
       return;
     }
 
-    setPendingQuestionHighlights(items);
+    setPendingQuestionHL(items);
     const rect = range.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
       setQuestionFloatingMenu({
@@ -981,18 +991,17 @@ export default function EventExamRoom() {
         visible: true,
       });
     }
-  }, [collectSelectedQuestionItems]);
-
-  const handleQuestionMouseUp = () => {
-    detectQuestionSelection();
-  };
+  }, [collectSelectedQuestionItems, setPendingQuestionHL]);
 
   const handleQuestionTouchEnd = () => {
     if (questionTouchTimerRef.current !== null) {
       window.clearTimeout(questionTouchTimerRef.current);
     }
     questionTouchTimerRef.current = window.setTimeout(() => {
-      detectQuestionSelection();
+      questionTouchTimerRef.current = null;
+      if (!toolbarInteractingRef.current) {
+        detectQuestionSelection();
+      }
     }, 120);
   };
 
@@ -1005,22 +1014,55 @@ export default function EventExamRoom() {
   }, []);
 
   useEffect(() => {
+    let selectionTimerId: number | null = null;
+
+    const handleDocumentMouseUp = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (
+        toolbarInteractingRef.current ||
+        (target &&
+          (floatingToolbarRef.current?.contains(target) ||
+            headerHighlightBtnRef.current?.contains(target)))
+      ) {
+        return;
+      }
+      detectQuestionSelection();
+    };
+
     const handleSelectionChange = () => {
-      const sel = window.getSelection();
-      if (!sel || sel.isCollapsed || !sel.toString().trim()) {
-        setPendingQuestionHighlights([]);
-        setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
+      if (toolbarInteractingRef.current) return;
+      if (selectionTimerId !== null) {
+        window.clearTimeout(selectionTimerId);
+      }
+      selectionTimerId = window.setTimeout(() => {
+        selectionTimerId = null;
+        if (toolbarInteractingRef.current) return;
+        detectQuestionSelection();
+      }, 80);
+    };
+
+    document.addEventListener('mouseup', handleDocumentMouseUp);
+    document.addEventListener('selectionchange', handleSelectionChange);
+    return () => {
+      document.removeEventListener('mouseup', handleDocumentMouseUp);
+      document.removeEventListener('selectionchange', handleSelectionChange);
+      if (selectionTimerId !== null) {
+        window.clearTimeout(selectionTimerId);
       }
     };
-    document.addEventListener('selectionchange', handleSelectionChange);
-    return () => document.removeEventListener('selectionchange', handleSelectionChange);
-  }, []);
+  }, [detectQuestionSelection]);
 
   const applyQuestionHighlight = useCallback(() => {
-    let items = pendingQuestionHighlights;
+    let items = pendingQuestionHighlightsRef.current;
     if (items.length === 0) {
       const sel = window.getSelection();
-      if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
+      if (
+        sel &&
+        !sel.isCollapsed &&
+        sel.rangeCount > 0 &&
+        sel.toString().trim().length > 0 &&
+        questionSheetRef.current?.contains(sel.getRangeAt(0).commonAncestorContainer)
+      ) {
         items = collectSelectedQuestionItems(sel.getRangeAt(0));
       }
     }
@@ -1039,9 +1081,9 @@ export default function EventExamRoom() {
     });
 
     window.getSelection()?.removeAllRanges();
-    setPendingQuestionHighlights([]);
+    setPendingQuestionHL([]);
     setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
-  }, [pendingQuestionHighlights, collectSelectedQuestionItems, persistQuestionHighlights]);
+  }, [collectSelectedQuestionItems, persistQuestionHighlights, setPendingQuestionHL]);
 
   const handleRemoveQuestionHighlight = useCallback(
     (itemId: string, index: number) => {
@@ -1067,21 +1109,28 @@ export default function EventExamRoom() {
   const clearAllQuestionHighlights = useCallback(() => {
     setQuestionHighlights({});
     persistQuestionHighlights({});
-    setPendingQuestionHighlights([]);
+    setPendingQuestionHL([]);
     setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
-  }, [persistQuestionHighlights]);
+  }, [persistQuestionHighlights, setPendingQuestionHL]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h') {
         const sel = window.getSelection();
-        const hasLiveInSheet =
+        const hasLiveSelection =
           sel &&
           !sel.isCollapsed &&
           sel.toString().trim().length > 0 &&
-          sel.rangeCount > 0 &&
-          questionSheetRef.current?.contains(sel.getRangeAt(0).commonAncestorContainer);
-        if (pendingQuestionHighlights.length > 0 || hasLiveInSheet) {
+          sel.rangeCount > 0;
+        const liveInSheet =
+          hasLiveSelection &&
+          Boolean(questionSheetRef.current?.contains(sel.getRangeAt(0).commonAncestorContainer));
+
+        if (hasLiveSelection && !liveInSheet) {
+          return;
+        }
+
+        if (pendingQuestionHighlightsRef.current.length > 0 || liveInSheet) {
           e.preventDefault();
           applyQuestionHighlight();
         }
@@ -1089,7 +1138,7 @@ export default function EventExamRoom() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [pendingQuestionHighlights, applyQuestionHighlight]);
+  }, [applyQuestionHighlight]);
 
   const totalQuestionHighlights = Object.values(questionHighlights).reduce((sum, list) => sum + list.length, 0);
 
@@ -2234,10 +2283,26 @@ export default function EventExamRoom() {
             <div className="flex items-center gap-1.5 flex-wrap">
               {pendingQuestionHighlights.length > 0 && (
                 <button
+                  ref={headerHighlightBtnRef}
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
-                  onTouchStart={(e) => e.preventDefault()}
-                  onClick={applyQuestionHighlight}
+                  onTouchStart={() => {
+                    toolbarInteractingRef.current = true;
+                  }}
+                  onTouchEnd={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toolbarInteractingRef.current = false;
+                    lastTouchEndAtRef.current = Date.now();
+                    applyQuestionHighlight();
+                  }}
+                  onTouchCancel={() => {
+                    toolbarInteractingRef.current = false;
+                  }}
+                  onClick={() => {
+                    if (Date.now() - lastTouchEndAtRef.current < 400) return;
+                    applyQuestionHighlight();
+                  }}
                   className="text-[11px] font-black px-2.5 py-1 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-lg shadow-xs cursor-pointer flex items-center gap-1"
                   title="Highlight đoạn văn bản đã bôi đen (Ctrl+H)"
                 >
@@ -2267,20 +2332,69 @@ export default function EventExamRoom() {
           {/* Floating Highlight Toolbar cho câu hỏi */}
           {questionFloatingMenu.visible && (
             <div
+              ref={floatingToolbarRef}
               style={{ left: `${Math.min(window.innerWidth - 160, Math.max(160, questionFloatingMenu.x))}px`, top: `${questionFloatingMenu.y}px` }}
               onMouseDown={(e) => e.preventDefault()}
-              onTouchStart={(e) => e.preventDefault()}
+              onMouseUp={(e) => e.stopPropagation()}
+              onTouchStart={() => {
+                toolbarInteractingRef.current = true;
+              }}
+              onTouchEnd={(e) => {
+                e.stopPropagation();
+                toolbarInteractingRef.current = false;
+              }}
+              onTouchCancel={() => {
+                toolbarInteractingRef.current = false;
+              }}
               className="fixed z-50 -translate-x-1/2 flex items-center gap-1 bg-slate-900/95 backdrop-blur-md text-white px-2 py-1 rounded-xl shadow-2xl border border-slate-700 text-xs animate-in fade-in zoom-in-95 duration-150"
             >
               <button
-                onClick={applyQuestionHighlight}
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onTouchStart={() => {
+                  toolbarInteractingRef.current = true;
+                }}
+                onTouchEnd={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  toolbarInteractingRef.current = false;
+                  lastTouchEndAtRef.current = Date.now();
+                  applyQuestionHighlight();
+                }}
+                onTouchCancel={() => {
+                  toolbarInteractingRef.current = false;
+                }}
+                onClick={() => {
+                  if (Date.now() - lastTouchEndAtRef.current < 400) return;
+                  applyQuestionHighlight();
+                }}
                 className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-400 hover:bg-amber-300 text-slate-900 rounded-lg font-black transition-all cursor-pointer shadow-sm"
               >
                 <span>🖍️</span>
                 <span>Highlight Câu Hỏi (Ctrl+H)</span>
               </button>
               <button
-                onClick={() => setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }))}
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onTouchStart={() => {
+                  toolbarInteractingRef.current = true;
+                }}
+                onTouchEnd={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  toolbarInteractingRef.current = false;
+                  lastTouchEndAtRef.current = Date.now();
+                  setPendingQuestionHL([]);
+                  setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
+                }}
+                onTouchCancel={() => {
+                  toolbarInteractingRef.current = false;
+                }}
+                onClick={() => {
+                  if (Date.now() - lastTouchEndAtRef.current < 400) return;
+                  setPendingQuestionHL([]);
+                  setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
+                }}
                 className="p-1 hover:bg-slate-800 text-slate-400 hover:text-white rounded-lg transition-colors cursor-pointer"
                 title="Đóng"
               >
@@ -2292,7 +2406,6 @@ export default function EventExamRoom() {
           {/* Danh sách 40 câu hỏi cuộn dọc */}
           <div
             ref={questionSheetRef}
-            onMouseUp={handleQuestionMouseUp}
             onTouchEnd={handleQuestionTouchEnd}
             className="flex-1 min-h-0 p-3 md:p-4 overflow-y-auto custom-scrollbar space-y-3 bg-slate-50/50 relative select-text"
           >
@@ -2450,8 +2563,14 @@ export default function EventExamRoom() {
                                   key={optKey}
                                   onClick={(e) => {
                                     const sel = window.getSelection();
-                                    if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
-                                      e.preventDefault();
+                                    if (sel && !sel.isCollapsed && sel.rangeCount > 0 && sel.toString().trim().length > 0) {
+                                      const range = sel.getRangeAt(0);
+                                      if (
+                                        e.currentTarget.contains(range.commonAncestorContainer) ||
+                                        range.intersectsNode(e.currentTarget)
+                                      ) {
+                                        e.preventDefault();
+                                      }
                                     }
                                   }}
                                   className={`relative flex items-start gap-2.5 p-2.5 min-h-[44px] rounded-xl border transition-all ${
@@ -2652,8 +2771,14 @@ export default function EventExamRoom() {
                                   key={optKey}
                                   onClick={(e) => {
                                     const sel = window.getSelection();
-                                    if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
-                                      e.preventDefault();
+                                    if (sel && !sel.isCollapsed && sel.rangeCount > 0 && sel.toString().trim().length > 0) {
+                                      const range = sel.getRangeAt(0);
+                                      if (
+                                        e.currentTarget.contains(range.commonAncestorContainer) ||
+                                        range.intersectsNode(e.currentTarget)
+                                      ) {
+                                        e.preventDefault();
+                                      }
                                     }
                                   }}
                                   className={`relative flex items-start gap-2.5 p-2.5 min-h-[44px] rounded-xl border transition-all ${

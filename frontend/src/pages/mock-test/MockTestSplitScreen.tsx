@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { mockTestService } from '../../services/mockTestService';
 import { streakService } from '../../services/streakService';
@@ -54,7 +54,11 @@ const MockTestSplitScreen = () => {
 
   // Ref & State cho Floating Highlight Menu trên câu hỏi (Ctrl+H)
   const questionSheetRef = useRef<HTMLDivElement>(null);
+  const floatingToolbarRef = useRef<HTMLDivElement>(null);
   const pendingQuestionRangeRef = useRef<Range | null>(null);
+  const questionTouchTimerRef = useRef<number | null>(null);
+  const toolbarInteractingRef = useRef(false);
+  const lastTouchEndAtRef = useRef(0);
   const [questionFloatingMenu, setQuestionFloatingMenu] = useState<{ x: number; y: number; visible: boolean }>({
     x: 0,
     y: 0,
@@ -125,7 +129,7 @@ const MockTestSplitScreen = () => {
   };
 
   // --- FLOATING HIGHLIGHT CHO CÂU HỎI TRẮC NGHIỆM ---
-  const handleQuestionMouseUp = () => {
+  const detectQuestionSelection = useCallback(() => {
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
       pendingQuestionRangeRef.current = null;
@@ -155,14 +159,76 @@ const MockTestSplitScreen = () => {
         visible: true,
       });
     }
+  }, []);
+
+  const handleQuestionTouchEnd = () => {
+    if (questionTouchTimerRef.current !== null) {
+      window.clearTimeout(questionTouchTimerRef.current);
+    }
+    questionTouchTimerRef.current = window.setTimeout(() => {
+      questionTouchTimerRef.current = null;
+      if (!toolbarInteractingRef.current) {
+        detectQuestionSelection();
+      }
+    }, 120);
   };
 
-  const applyQuestionHighlight = () => {
+  useEffect(() => {
+    return () => {
+      if (questionTouchTimerRef.current !== null) {
+        window.clearTimeout(questionTouchTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    let selectionTimerId: number | null = null;
+
+    const handleDocumentMouseUp = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (
+        toolbarInteractingRef.current ||
+        (target && floatingToolbarRef.current?.contains(target))
+      ) {
+        return;
+      }
+      detectQuestionSelection();
+    };
+
+    const handleSelectionChange = () => {
+      if (toolbarInteractingRef.current) return;
+      if (selectionTimerId !== null) {
+        window.clearTimeout(selectionTimerId);
+      }
+      selectionTimerId = window.setTimeout(() => {
+        selectionTimerId = null;
+        if (toolbarInteractingRef.current) return;
+        detectQuestionSelection();
+      }, 80);
+    };
+
+    document.addEventListener('mouseup', handleDocumentMouseUp);
+    document.addEventListener('selectionchange', handleSelectionChange);
+    return () => {
+      document.removeEventListener('mouseup', handleDocumentMouseUp);
+      document.removeEventListener('selectionchange', handleSelectionChange);
+      if (selectionTimerId !== null) {
+        window.clearTimeout(selectionTimerId);
+      }
+    };
+  }, [detectQuestionSelection]);
+
+  const applyQuestionHighlight = useCallback(() => {
     const sel = window.getSelection();
-    const hasLiveSelection = sel && sel.rangeCount > 0 && !sel.isCollapsed;
-    const range = hasLiveSelection ? sel.getRangeAt(0) : pendingQuestionRangeRef.current;
+    const hasLiveInSheet =
+      sel &&
+      sel.rangeCount > 0 &&
+      !sel.isCollapsed &&
+      sel.toString().trim().length > 0 &&
+      Boolean(questionSheetRef.current?.contains(sel.getRangeAt(0).commonAncestorContainer));
+    const range = hasLiveInSheet ? sel.getRangeAt(0) : pendingQuestionRangeRef.current;
     if (!range || range.collapsed) return;
-    const text = (hasLiveSelection ? sel.toString() : range.toString()).trim();
+    const text = (hasLiveInSheet ? sel.toString() : range.toString()).trim();
     if (!text) return;
 
     try {
@@ -182,9 +248,14 @@ const MockTestSplitScreen = () => {
     sel?.removeAllRanges();
     pendingQuestionRangeRef.current = null;
     setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
-  };
+  }, []);
 
   const handleQuestionSheetClick = (e: React.MouseEvent) => {
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
+      return;
+    }
+
     const target = e.target as HTMLElement;
     const mark = target.closest('.ielts-question-hl') as HTMLElement;
     if (mark) {
@@ -202,18 +273,24 @@ const MockTestSplitScreen = () => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h') {
         const sel = window.getSelection();
-        if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
-          const range = sel.getRangeAt(0);
-          if (questionSheetRef.current?.contains(range.commonAncestorContainer)) {
-            e.preventDefault();
-            applyQuestionHighlight();
-          }
+        const hasLive =
+          sel && !sel.isCollapsed && sel.toString().trim().length > 0 && sel.rangeCount > 0;
+        const liveInSheet =
+          hasLive && Boolean(questionSheetRef.current?.contains(sel.getRangeAt(0).commonAncestorContainer));
+
+        if (hasLive && !liveInSheet) {
+          return;
+        }
+
+        if (liveInSheet || pendingQuestionRangeRef.current) {
+          e.preventDefault();
+          applyQuestionHighlight();
         }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [applyQuestionHighlight]);
 
   // ⚡ XỬ LÝ NỘP BÀI THI MOCK TEST
   const executeSubmit = async () => {
@@ -575,20 +652,69 @@ const MockTestSplitScreen = () => {
                {/* Floating Highlight Toolbar cho câu hỏi */}
                {questionFloatingMenu.visible && (
                  <div
+                   ref={floatingToolbarRef}
                    style={{ left: `${Math.min(window.innerWidth - 160, Math.max(160, questionFloatingMenu.x))}px`, top: `${questionFloatingMenu.y}px` }}
                    onMouseDown={(e) => e.preventDefault()}
-                   onTouchStart={(e) => e.preventDefault()}
+                   onMouseUp={(e) => e.stopPropagation()}
+                   onTouchStart={() => {
+                     toolbarInteractingRef.current = true;
+                   }}
+                   onTouchEnd={(e) => {
+                     e.stopPropagation();
+                     toolbarInteractingRef.current = false;
+                   }}
+                   onTouchCancel={() => {
+                     toolbarInteractingRef.current = false;
+                   }}
                    className="fixed z-50 -translate-x-1/2 flex items-center gap-1 bg-slate-900/95 backdrop-blur-md text-white px-2 py-1 rounded-xl shadow-2xl border border-slate-700 text-xs animate-in fade-in zoom-in-95 duration-150"
                  >
                    <button
-                     onClick={applyQuestionHighlight}
+                     type="button"
+                     onMouseDown={(e) => e.preventDefault()}
+                     onTouchStart={() => {
+                       toolbarInteractingRef.current = true;
+                     }}
+                     onTouchEnd={(e) => {
+                       e.preventDefault();
+                       e.stopPropagation();
+                       toolbarInteractingRef.current = false;
+                       lastTouchEndAtRef.current = Date.now();
+                       applyQuestionHighlight();
+                     }}
+                     onTouchCancel={() => {
+                       toolbarInteractingRef.current = false;
+                     }}
+                     onClick={() => {
+                       if (Date.now() - lastTouchEndAtRef.current < 400) return;
+                       applyQuestionHighlight();
+                     }}
                      className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-400 hover:bg-amber-300 text-slate-900 rounded-lg font-black transition-all cursor-pointer shadow-sm"
                    >
                      <span>🖍️</span>
                      <span>Highlight Câu Hỏi (Ctrl+H)</span>
                    </button>
                    <button
-                     onClick={() => setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }))}
+                     type="button"
+                     onMouseDown={(e) => e.preventDefault()}
+                     onTouchStart={() => {
+                       toolbarInteractingRef.current = true;
+                     }}
+                     onTouchEnd={(e) => {
+                       e.preventDefault();
+                       e.stopPropagation();
+                       toolbarInteractingRef.current = false;
+                       lastTouchEndAtRef.current = Date.now();
+                       pendingQuestionRangeRef.current = null;
+                       setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
+                     }}
+                     onTouchCancel={() => {
+                       toolbarInteractingRef.current = false;
+                     }}
+                     onClick={() => {
+                       if (Date.now() - lastTouchEndAtRef.current < 400) return;
+                       pendingQuestionRangeRef.current = null;
+                       setQuestionFloatingMenu((prev) => ({ ...prev, visible: false }));
+                     }}
                      className="p-1 hover:bg-slate-800 text-slate-400 hover:text-white rounded-lg transition-colors cursor-pointer"
                      title="Đóng"
                    >
@@ -612,7 +738,7 @@ const MockTestSplitScreen = () => {
                {/* Danh sách 40 câu hỏi */}
                <div 
                  ref={questionSheetRef}
-                 onMouseUp={handleQuestionMouseUp}
+                 onTouchEnd={handleQuestionTouchEnd}
                  onClick={handleQuestionSheetClick}
                  className="flex-1 min-h-0 overflow-y-auto p-3 md:p-5 space-y-3 md:space-y-3.5 custom-scrollbar bg-slate-50/50 select-text"
                >

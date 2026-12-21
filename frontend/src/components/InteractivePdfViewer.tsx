@@ -57,29 +57,66 @@ const getInitialPdfScale = (): number => {
 
 export default function InteractivePdfViewer({ pdfUrl, storageKey }: InteractivePdfViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const floatingToolbarRef = useRef<HTMLDivElement>(null);
+  const headerHighlightBtnRef = useRef<HTMLButtonElement>(null);
   const touchDetectTimerRef = useRef<number | null>(null);
   const pendingSelectionRangeRef = useRef<Range | null>(null);
+  const toolbarInteractingRef = useRef(false);
+  const lastTouchEndAtRef = useRef(0);
+  const floatingMenuVisibleRef = useRef(false);
   const [viewMode, setViewMode] = useState<'interactive' | 'drive'>('interactive');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [numPages, setNumPages] = useState<number>(0);
   const [scale, setScale] = useState<number>(() => getInitialPdfScale()); // Zoom scale
   const [renderedPages, setRenderedPages] = useState<number[]>([]);
+  const [pdfDoc, setPdfDoc] = useState<any>(null);
+  const [pdfDocVersion, setPdfDocVersion] = useState<number>(0);
   const [floatingMenu, setFloatingMenu] = useState<FloatingMenuPosition>({ x: 0, y: 0, visible: false });
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+
+  useEffect(() => {
+    floatingMenuVisibleRef.current = floatingMenu.visible;
+  }, [floatingMenu.visible]);
 
   // Quản lý danh sách các vệt highlight dưới dạng Bounding Box overlay
   const [highlights, setHighlights] = useState<PdfHighlightGroup[]>(() => {
     if (storageKey) {
       try {
         const saved = localStorage.getItem(storageKey);
-        if (saved) return JSON.parse(saved);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) return parsed;
+        }
       } catch (e) {
         console.warn('Lỗi đọc highlight từ localStorage:', e);
       }
     }
     return [];
   });
+
+  // Nạp lại danh sách highlight khi đổi storageKey (đổi bài / đổi đề)
+  useEffect(() => {
+    if (!storageKey) {
+      setHighlights([]);
+    } else {
+      try {
+        const saved = localStorage.getItem(storageKey);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          setHighlights(Array.isArray(parsed) ? parsed : []);
+        } else {
+          setHighlights([]);
+        }
+      } catch (e) {
+        console.warn('Lỗi đọc highlight từ localStorage:', e);
+        setHighlights([]);
+      }
+    }
+    pendingSelectionRangeRef.current = null;
+    setFloatingMenu((prev) => ({ ...prev, visible: false }));
+    setConfirmClearAll(false);
+  }, [storageKey]);
 
   const highlightCount = highlights.length;
 
@@ -99,20 +136,41 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
   // Tải tài liệu PDF
   useEffect(() => {
     let isCancelled = false;
+    let loadingTask: any = null;
+
+    pdfDocRef.current = null;
+    setPdfDoc(null);
+    setRenderedPages([]);
+    setNumPages(0);
+
+    if (!pdfUrl || viewMode !== 'interactive') {
+      setLoading(false);
+      return;
+    }
+
     const loadPdf = async () => {
       setLoading(true);
       setError(null);
       try {
         const targetUrl = getProxiedUrl(pdfUrl);
-        const loadingTask = pdfjsLib.getDocument({
+        loadingTask = pdfjsLib.getDocument({
           url: targetUrl,
           cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',
           cMapPacked: true,
         });
 
         const doc = await loadingTask.promise;
-        if (isCancelled) return;
+        if (isCancelled) {
+          try {
+            Promise.resolve(doc?.destroy?.()).catch(() => {});
+          } catch {
+            // ignore
+          }
+          return;
+        }
         pdfDocRef.current = doc;
+        setPdfDoc(doc);
+        setPdfDocVersion((v) => v + 1);
         setNumPages(doc.numPages);
         const pageArr = Array.from({ length: doc.numPages }, (_, i) => i + 1);
         setRenderedPages(pageArr);
@@ -128,62 +186,32 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
       }
     };
 
-    if (pdfUrl && viewMode === 'interactive') {
-      loadPdf();
-    }
+    loadPdf();
 
     return () => {
       isCancelled = true;
+      pdfDocRef.current = null;
+      if (loadingTask) {
+        try {
+          Promise.resolve(loadingTask.destroy?.()).catch(() => {});
+        } catch {
+          // ignore cleanup errors
+        }
+      }
     };
   }, [pdfUrl, viewMode]);
 
-  // Render từng trang (Canvas + TextLayer)
-  const renderPage = useCallback(
-    async (pageNumber: number, canvas: HTMLCanvasElement, textLayerDiv: HTMLDivElement) => {
-      if (!pdfDocRef.current) return;
-      try {
-        const page = await pdfDocRef.current.getPage(pageNumber);
-        const viewport = page.getViewport({ scale });
-
-        // Setup Canvas
-        const outputScale = window.devicePixelRatio || 1;
-        canvas.width = Math.floor(viewport.width * outputScale);
-        canvas.height = Math.floor(viewport.height * outputScale);
-        canvas.style.width = Math.floor(viewport.width) + 'px';
-        canvas.style.height = Math.floor(viewport.height) + 'px';
-
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-
-        const transform = outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null;
-
-        const renderContext = {
-          canvasContext: ctx,
-          transform: transform,
-          viewport: viewport,
-        };
-
-        await page.render(renderContext).promise;
-
-        // Setup Text Layer
-        textLayerDiv.innerHTML = '';
-        textLayerDiv.style.width = Math.floor(viewport.width) + 'px';
-        textLayerDiv.style.height = Math.floor(viewport.height) + 'px';
-        textLayerDiv.style.setProperty('--scale-factor', `${scale}`);
-
-        const textContent = await page.getTextContent();
-        await pdfjsLib.renderTextLayer({
-          textContentSource: textContent,
-          container: textLayerDiv,
-          viewport: viewport,
-          textDivs: [],
-        }).promise;
-      } catch (err) {
-        console.error(`Lỗi khi render trang ${pageNumber}:`, err);
+  const isRangeInPdfTextLayer = useCallback((range: Range): boolean => {
+    const container = containerRef.current;
+    if (!container || range.collapsed) return false;
+    const textLayers = container.querySelectorAll('.pdf-text-layer');
+    for (const layer of Array.from(textLayers)) {
+      if (range.intersectsNode(layer)) {
+        return true;
       }
-    },
-    [scale]
-  );
+    }
+    return false;
+  }, []);
 
   // Xử lý khi bôi đen chuột/cảm ứng để hiện Toolbar Highlight
   const detectPdfSelection = useCallback(() => {
@@ -201,10 +229,9 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
       return;
     }
 
-    // Đảm bảo selection nằm trong container PDF
+    // Đảm bảo selection giao với .pdf-text-layer bên trong containerRef
     const range = selection.getRangeAt(0);
-    const startNode = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
-    if (!containerRef.current?.contains(startNode)) {
+    if (!isRangeInPdfTextLayer(range)) {
       pendingSelectionRangeRef.current = null;
       setFloatingMenu((prev) => ({ ...prev, visible: false }));
       return;
@@ -219,18 +246,17 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
         visible: true,
       });
     }
-  }, []);
-
-  const handleMouseUp = () => {
-    detectPdfSelection();
-  };
+  }, [isRangeInPdfTextLayer]);
 
   const handleTouchEnd = () => {
     if (touchDetectTimerRef.current !== null) {
       window.clearTimeout(touchDetectTimerRef.current);
     }
     touchDetectTimerRef.current = window.setTimeout(() => {
-      detectPdfSelection();
+      touchDetectTimerRef.current = null;
+      if (!toolbarInteractingRef.current) {
+        detectPdfSelection();
+      }
     }, 120);
   };
 
@@ -242,14 +268,59 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
     };
   }, []);
 
+  // Lắng nghe mouseup toàn cục (kể cả nhả chuột ngoài khung) và selectionchange có debounce 80ms
+  useEffect(() => {
+    let selectionTimerId: number | null = null;
+
+    const handleDocumentMouseUp = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (
+        toolbarInteractingRef.current ||
+        (target &&
+          (floatingToolbarRef.current?.contains(target) ||
+            headerHighlightBtnRef.current?.contains(target)))
+      ) {
+        return;
+      }
+      detectPdfSelection();
+    };
+
+    const handleSelectionChange = () => {
+      if (toolbarInteractingRef.current) return;
+      if (selectionTimerId !== null) {
+        window.clearTimeout(selectionTimerId);
+      }
+      selectionTimerId = window.setTimeout(() => {
+        selectionTimerId = null;
+        if (toolbarInteractingRef.current) return;
+        detectPdfSelection();
+      }, 80);
+    };
+
+    document.addEventListener('mouseup', handleDocumentMouseUp);
+    document.addEventListener('selectionchange', handleSelectionChange);
+    return () => {
+      document.removeEventListener('mouseup', handleDocumentMouseUp);
+      document.removeEventListener('selectionchange', handleSelectionChange);
+      if (selectionTimerId !== null) {
+        window.clearTimeout(selectionTimerId);
+      }
+    };
+  }, [detectPdfSelection]);
+
   // Áp dụng Highlight vàng chuẩn xác bằng Bounding Box Overlays
   const applyHighlight = useCallback(() => {
     const selection = window.getSelection();
-    const hasLiveSelection = selection && selection.rangeCount > 0 && !selection.isCollapsed;
-    const range = hasLiveSelection ? selection.getRangeAt(0) : pendingSelectionRangeRef.current;
+    const hasLiveInPdf =
+      selection &&
+      selection.rangeCount > 0 &&
+      !selection.isCollapsed &&
+      selection.toString().trim().length > 0 &&
+      isRangeInPdfTextLayer(selection.getRangeAt(0));
+    const range = hasLiveInPdf ? selection.getRangeAt(0) : pendingSelectionRangeRef.current;
     if (!range || range.collapsed) return;
 
-    const text = (hasLiveSelection ? selection.toString() : range.toString()).trim();
+    const text = (hasLiveInPdf ? selection.toString() : range.toString()).trim();
     if (!text) return;
 
     // Lấy toàn bộ bounding rects của các dòng văn bản được chọn
@@ -325,10 +396,15 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
     selection?.removeAllRanges();
     pendingSelectionRangeRef.current = null;
     setFloatingMenu((prev) => ({ ...prev, visible: false }));
-  }, [storageKey]);
+  }, [storageKey, isRangeInPdfTextLayer]);
 
   // Bỏ Highlight khi nhấp trực tiếp vào đoạn văn bản đã highlight
   const handleContainerClick = (e: React.MouseEvent) => {
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
+      return;
+    }
+
     // Sử dụng elementsFromPoint để bắt được lớp highlight bên dưới text layer
     const elements = document.elementsFromPoint(e.clientX, e.clientY);
     const hlItem = elements.find((el) => el.classList.contains('pdf-highlight-item')) as HTMLElement | undefined;
@@ -352,12 +428,23 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
     }
   };
 
-  // Phím tắt Ctrl + H để Highlight nhanh
+  // Phím tắt Ctrl + H để Highlight nhanh (chỉ áp dụng khi selection thuộc .pdf-text-layer trong containerRef)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h') {
         const selection = window.getSelection();
-        if (selection && !selection.isCollapsed && selection.toString().trim().length > 0) {
+        const hasLiveSelection =
+          selection &&
+          !selection.isCollapsed &&
+          selection.toString().trim().length > 0 &&
+          selection.rangeCount > 0;
+        const liveInPdf = hasLiveSelection && isRangeInPdfTextLayer(selection.getRangeAt(0));
+
+        if (hasLiveSelection && !liveInPdf) {
+          return;
+        }
+
+        if (liveInPdf || (floatingMenuVisibleRef.current && pendingSelectionRangeRef.current)) {
           e.preventDefault();
           applyHighlight();
         }
@@ -365,7 +452,7 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [applyHighlight]);
+  }, [applyHighlight, isRangeInPdfTextLayer]);
 
   // Xóa toàn bộ highlight trên tài liệu (2-tap inline confirm, không dùng window.confirm)
   const executeClearAllHighlights = () => {
@@ -448,20 +535,72 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
       {/* Floating Highlight Toolbar khi bôi đen text */}
       {floatingMenu.visible && (
         <div
-          style={{ left: `${floatingMenu.x}px`, top: `${floatingMenu.y}px` }}
+          ref={floatingToolbarRef}
+          style={{
+            left: `${Math.min(Math.max(120, window.innerWidth - 120), Math.max(120, floatingMenu.x))}px`,
+            top: `${floatingMenu.y}px`,
+          }}
           onMouseDown={(e) => e.preventDefault()}
-          onTouchStart={(e) => e.preventDefault()}
+          onMouseUp={(e) => e.stopPropagation()}
+          onTouchStart={() => {
+            toolbarInteractingRef.current = true;
+          }}
+          onTouchEnd={(e) => {
+            e.stopPropagation();
+            toolbarInteractingRef.current = false;
+          }}
+          onTouchCancel={() => {
+            toolbarInteractingRef.current = false;
+          }}
           className="fixed z-50 -translate-x-1/2 flex items-center gap-1 bg-slate-900/95 backdrop-blur-md text-white px-2 py-1 rounded-xl shadow-2xl border border-slate-700 text-xs animate-in fade-in zoom-in-95 duration-150"
         >
           <button
-            onClick={applyHighlight}
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onTouchStart={() => {
+              toolbarInteractingRef.current = true;
+            }}
+            onTouchEnd={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              toolbarInteractingRef.current = false;
+              lastTouchEndAtRef.current = Date.now();
+              applyHighlight();
+            }}
+            onTouchCancel={() => {
+              toolbarInteractingRef.current = false;
+            }}
+            onClick={() => {
+              if (Date.now() - lastTouchEndAtRef.current < 400) return;
+              applyHighlight();
+            }}
             className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-400 hover:bg-amber-300 text-slate-900 rounded-lg font-black transition-all cursor-pointer shadow-sm"
           >
             <span>🖍️</span>
             <span>Highlight (Ctrl+H)</span>
           </button>
           <button
-            onClick={() => setFloatingMenu((prev) => ({ ...prev, visible: false }))}
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onTouchStart={() => {
+              toolbarInteractingRef.current = true;
+            }}
+            onTouchEnd={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              toolbarInteractingRef.current = false;
+              lastTouchEndAtRef.current = Date.now();
+              pendingSelectionRangeRef.current = null;
+              setFloatingMenu((prev) => ({ ...prev, visible: false }));
+            }}
+            onTouchCancel={() => {
+              toolbarInteractingRef.current = false;
+            }}
+            onClick={() => {
+              if (Date.now() - lastTouchEndAtRef.current < 400) return;
+              pendingSelectionRangeRef.current = null;
+              setFloatingMenu((prev) => ({ ...prev, visible: false }));
+            }}
             className="p-1 hover:bg-slate-800 text-slate-400 hover:text-white rounded-lg transition-colors cursor-pointer"
             title="Đóng"
           >
@@ -503,10 +642,26 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
 
           {viewMode === 'interactive' && floatingMenu.visible && (
             <button
+              ref={headerHighlightBtnRef}
               type="button"
               onMouseDown={(e) => e.preventDefault()}
-              onTouchStart={(e) => e.preventDefault()}
-              onClick={applyHighlight}
+              onTouchStart={() => {
+                toolbarInteractingRef.current = true;
+              }}
+              onTouchEnd={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                toolbarInteractingRef.current = false;
+                lastTouchEndAtRef.current = Date.now();
+                applyHighlight();
+              }}
+              onTouchCancel={() => {
+                toolbarInteractingRef.current = false;
+              }}
+              onClick={() => {
+                if (Date.now() - lastTouchEndAtRef.current < 400) return;
+                applyHighlight();
+              }}
               className="px-2.5 py-1 bg-amber-400 hover:bg-amber-300 text-slate-900 rounded-lg text-[11px] font-black transition-all cursor-pointer shadow-sm"
             >
               🖍️ Highlight đoạn đã chọn
@@ -613,7 +768,6 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
         /* Vùng hiển thị cuộn các trang PDF Interactive */
         <div
           ref={containerRef}
-          onMouseUp={handleMouseUp}
           onTouchEnd={handleTouchEnd}
           onClick={handleContainerClick}
           className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 custom-scrollbar select-text bg-slate-900/60 flex flex-col items-center"
@@ -654,10 +808,11 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
             <div className="w-full flex flex-col items-center">
               {renderedPages.map((pageNo) => (
                 <PdfPageItem
-                  key={`${pageNo}_${scale}`}
+                  key={`${pageNo}_${scale}_${pdfDocVersion}`}
                   pageNumber={pageNo}
                   scale={scale}
-                  onRenderPage={renderPage}
+                  pdfDoc={pdfDoc}
+                  pdfDocVersion={pdfDocVersion}
                   pageHighlights={highlights.filter((h) => h.pageNumber === pageNo)}
                 />
               ))}
@@ -673,22 +828,183 @@ export default function InteractivePdfViewer({ pdfUrl, storageKey }: Interactive
 function PdfPageItem({
   pageNumber,
   scale,
-  onRenderPage,
+  pdfDoc,
+  pdfDocVersion,
   pageHighlights,
 }: {
   pageNumber: number;
   scale: number;
-  onRenderPage: (pageNumber: number, canvas: HTMLCanvasElement, textLayer: HTMLDivElement) => void;
+  pdfDoc: any;
+  pdfDocVersion: number;
   pageHighlights: PdfHighlightGroup[];
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const textLayerRef = useRef<HTMLDivElement>(null);
+  const renderTaskRef = useRef<any>(null);
+  const textLayerTaskRef = useRef<any>(null);
+  const retryTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (canvasRef.current && textLayerRef.current) {
-      onRenderPage(pageNumber, canvasRef.current, textLayerRef.current);
-    }
-  }, [pageNumber, scale, onRenderPage]);
+    if (!pdfDoc || !canvasRef.current || !textLayerRef.current) return;
+
+    let cancelled = false;
+    let hasRetried = false;
+
+    const isCancellationError = (err: any) => {
+      if (!err) return false;
+      const name = String(err?.name || '');
+      const message = String(err?.message || '');
+      return (
+        name === 'RenderingCancelledException' ||
+        name === 'AbortException' ||
+        message.includes('Rendering cancelled') ||
+        message.includes('cancelled') ||
+        message.includes('abort')
+      );
+    };
+
+    const cancelActiveTasks = async () => {
+      const prevRenderTask = renderTaskRef.current;
+      if (prevRenderTask) {
+        renderTaskRef.current = null;
+        try {
+          if (typeof prevRenderTask.cancel === 'function') {
+            prevRenderTask.cancel();
+          }
+        } catch {
+          // ignore
+        }
+        try {
+          await prevRenderTask.promise;
+        } catch {
+          // ignore cancelled render settlement
+        }
+      }
+
+      const prevTextTask = textLayerTaskRef.current;
+      if (prevTextTask) {
+        textLayerTaskRef.current = null;
+        try {
+          if (typeof prevTextTask.cancel === 'function') {
+            prevTextTask.cancel();
+          }
+        } catch {
+          // ignore
+        }
+        try {
+          await prevTextTask.promise;
+        } catch {
+          // ignore cancelled text layer settlement
+        }
+      }
+    };
+
+    const runRender = async () => {
+      if (cancelled) return;
+      await cancelActiveTasks();
+      if (cancelled) return;
+
+      const canvas = canvasRef.current;
+      const textLayerDiv = textLayerRef.current;
+      if (!canvas || !textLayerDiv) return;
+
+      try {
+        const page = await pdfDoc.getPage(pageNumber);
+        if (cancelled) return;
+
+        const viewport = page.getViewport({ scale });
+        const outputScale = window.devicePixelRatio || 1;
+        canvas.width = Math.floor(viewport.width * outputScale);
+        canvas.height = Math.floor(viewport.height * outputScale);
+        canvas.style.width = `${Math.floor(viewport.width)}px`;
+        canvas.style.height = `${Math.floor(viewport.height)}px`;
+
+        const ctx = canvas.getContext('2d');
+        if (!ctx || cancelled) return;
+
+        const transform = outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null;
+        const renderTask = page.render({
+          canvasContext: ctx,
+          transform,
+          viewport,
+        });
+        renderTaskRef.current = renderTask;
+
+        await renderTask.promise;
+        if (renderTaskRef.current === renderTask) {
+          renderTaskRef.current = null;
+        }
+        if (cancelled) return;
+
+        textLayerDiv.innerHTML = '';
+        textLayerDiv.style.width = `${Math.floor(viewport.width)}px`;
+        textLayerDiv.style.height = `${Math.floor(viewport.height)}px`;
+        textLayerDiv.style.setProperty('--scale-factor', `${scale}`);
+
+        const textContent = await page.getTextContent();
+        if (cancelled) return;
+
+        textLayerDiv.innerHTML = '';
+        const textTask = pdfjsLib.renderTextLayer({
+          textContentSource: textContent,
+          container: textLayerDiv,
+          viewport,
+          textDivs: [],
+        });
+        textLayerTaskRef.current = textTask;
+
+        await textTask.promise;
+        if (textLayerTaskRef.current === textTask) {
+          textLayerTaskRef.current = null;
+        }
+      } catch (err: any) {
+        if (cancelled || isCancellationError(err)) {
+          return;
+        }
+        console.error(`Lỗi khi render trang ${pageNumber}:`, err);
+        if (!hasRetried && !cancelled) {
+          hasRetried = true;
+          if (retryTimerRef.current !== null) {
+            window.clearTimeout(retryTimerRef.current);
+          }
+          retryTimerRef.current = window.setTimeout(() => {
+            retryTimerRef.current = null;
+            if (!cancelled) {
+              runRender();
+            }
+          }, 300);
+        }
+      }
+    };
+
+    runRender();
+
+    return () => {
+      cancelled = true;
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+      if (renderTaskRef.current) {
+        try {
+          if (typeof renderTaskRef.current.cancel === 'function') {
+            renderTaskRef.current.cancel();
+          }
+        } catch {
+          // ignore
+        }
+      }
+      if (textLayerTaskRef.current) {
+        try {
+          if (typeof textLayerTaskRef.current.cancel === 'function') {
+            textLayerTaskRef.current.cancel();
+          }
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, [pageNumber, scale, pdfDoc, pdfDocVersion]);
 
   return (
     <div

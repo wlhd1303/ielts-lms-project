@@ -42,19 +42,29 @@ export default function TextHighlightViewer({
 }: TextHighlightViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const textContentRef = useRef<HTMLDivElement>(null);
+  const floatingToolbarRef = useRef<HTMLDivElement>(null);
+  const headerHighlightBtnRef = useRef<HTMLButtonElement>(null);
   const touchDetectTimerRef = useRef<number | null>(null);
+  const pendingRangeRef = useRef<HighlightRange | null>(null);
+  const toolbarInteractingRef = useRef(false);
+  const lastTouchEndAtRef = useRef(0);
   const [toolbarPos, setToolbarPos] = useState<{ top: number; left: number } | null>(null);
   const [pendingRange, setPendingRange] = useState<HighlightRange | null>(null);
   const [highlights, setHighlights] = useState<HighlightRange[]>(() =>
     loadSavedRanges(storageKey, content ? content.length : 0)
   );
 
+  const setPending = useCallback((range: HighlightRange | null) => {
+    pendingRangeRef.current = range;
+    setPendingRange(range);
+  }, []);
+
   // Nạp lại danh sách highlight riêng khi chuyển Passage (storageKey hoặc content thay đổi)
   useEffect(() => {
     setHighlights(loadSavedRanges(storageKey, content ? content.length : 0));
     setToolbarPos(null);
-    setPendingRange(null);
-  }, [storageKey, content]);
+    setPending(null);
+  }, [storageKey, content, setPending]);
 
   // Đồng bộ lưu danh sách highlight vào localStorage theo từng Passage
   const updateHighlights = useCallback(
@@ -78,12 +88,21 @@ export default function TextHighlightViewer({
     [storageKey, content]
   );
 
+  const getLiveSelectionOffsets = useCallback((): HighlightRange | null => {
+    if (!textContentRef.current || !content) return null;
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed || !selection.toString().trim() || selection.rangeCount === 0) {
+      return null;
+    }
+    return getSelectionOffsets(selection.getRangeAt(0), textContentRef.current, content.length);
+  }, [content]);
+
   // Lắng nghe sự kiện bôi đen văn bản để hiển thị Floating Toolbar (chuột + cảm ứng iOS/Android)
   const detectTextSelection = useCallback(() => {
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed || !selection.toString().trim() || selection.rangeCount === 0) {
       setToolbarPos(null);
-      setPendingRange(null);
+      setPending(null);
       return;
     }
 
@@ -98,7 +117,7 @@ export default function TextHighlightViewer({
       const scrollTop = containerRef.current.scrollTop;
       const scrollLeft = containerRef.current.scrollLeft;
 
-      setPendingRange(offsets);
+      setPending(offsets);
       setToolbarPos({
         top: Math.max(10, rect.top - containerRect.top + scrollTop - 44),
         left: Math.max(
@@ -111,20 +130,19 @@ export default function TextHighlightViewer({
       });
     } else {
       setToolbarPos(null);
-      setPendingRange(null);
+      setPending(null);
     }
-  }, [content]);
-
-  const handleMouseUp = () => {
-    detectTextSelection();
-  };
+  }, [content, setPending]);
 
   const handleTouchEnd = () => {
     if (touchDetectTimerRef.current !== null) {
       window.clearTimeout(touchDetectTimerRef.current);
     }
     touchDetectTimerRef.current = window.setTimeout(() => {
-      detectTextSelection();
+      touchDetectTimerRef.current = null;
+      if (!toolbarInteractingRef.current) {
+        detectTextSelection();
+      }
     }, 120);
   };
 
@@ -136,25 +154,53 @@ export default function TextHighlightViewer({
     };
   }, []);
 
-  // Tự động ẩn toolbar khi người dùng hủy bôi đen
+  // Lắng nghe mouseup toàn cục (kể cả khi nhả chuột ngoài khung) và selectionchange có debounce 80ms
   useEffect(() => {
+    let selectionTimerId: number | null = null;
+
+    const handleDocumentMouseUp = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (
+        toolbarInteractingRef.current ||
+        (target &&
+          (floatingToolbarRef.current?.contains(target) ||
+            headerHighlightBtnRef.current?.contains(target)))
+      ) {
+        return;
+      }
+      detectTextSelection();
+    };
+
     const handleSelectionChange = () => {
-      const sel = window.getSelection();
-      if (!sel || sel.isCollapsed || !sel.toString().trim()) {
-        setToolbarPos(null);
-        setPendingRange(null);
+      if (toolbarInteractingRef.current) return;
+      if (selectionTimerId !== null) {
+        window.clearTimeout(selectionTimerId);
+      }
+      selectionTimerId = window.setTimeout(() => {
+        selectionTimerId = null;
+        if (toolbarInteractingRef.current) return;
+        detectTextSelection();
+      }, 80);
+    };
+
+    document.addEventListener('mouseup', handleDocumentMouseUp);
+    document.addEventListener('selectionchange', handleSelectionChange);
+    return () => {
+      document.removeEventListener('mouseup', handleDocumentMouseUp);
+      document.removeEventListener('selectionchange', handleSelectionChange);
+      if (selectionTimerId !== null) {
+        window.clearTimeout(selectionTimerId);
       }
     };
-    document.addEventListener('selectionchange', handleSelectionChange);
-    return () => document.removeEventListener('selectionchange', handleSelectionChange);
-  }, []);
+  }, [detectTextSelection]);
 
   // Áp dụng Highlight vàng theo chỉ số ký tự (không phá vỡ chữ / không tạo khoảng trắng)
   const applyHighlight = useCallback(() => {
-    if (!pendingRange || !content) return;
+    const targetRange = pendingRangeRef.current ?? getLiveSelectionOffsets();
+    if (!targetRange || !content) return;
 
     // Trim nhẹ khoảng trắng thừa ở hai đầu nếu người dùng kéo hơi quá
-    let { start, end } = pendingRange;
+    let { start, end } = targetRange;
     while (start < end && /\s/.test(content[start])) start++;
     while (end > start && /\s/.test(content[end - 1])) end--;
 
@@ -164,40 +210,52 @@ export default function TextHighlightViewer({
 
     window.getSelection()?.removeAllRanges();
     setToolbarPos(null);
-    setPendingRange(null);
-  }, [pendingRange, content, updateHighlights]);
+    setPending(null);
+  }, [content, getLiveSelectionOffsets, updateHighlights, setPending]);
 
   // Xóa một khoảng highlight cụ thể khi click vào vùng đánh dấu
   const removeHighlightAt = useCallback(
     (index: number) => {
       updateHighlights((prev) => prev.filter((_, i) => i !== index));
       setToolbarPos(null);
-      setPendingRange(null);
+      setPending(null);
     },
-    [updateHighlights]
+    [updateHighlights, setPending]
   );
 
   // Xóa highlight ở vùng đang bôi đen
   const removeHighlightFromSelection = useCallback(() => {
-    if (!pendingRange) return;
-    updateHighlights((prev) => subtractRange(prev, pendingRange));
+    const targetRange = pendingRangeRef.current ?? getLiveSelectionOffsets();
+    if (!targetRange) return;
+    updateHighlights((prev) => subtractRange(prev, targetRange));
     window.getSelection()?.removeAllRanges();
     setToolbarPos(null);
-    setPendingRange(null);
-  }, [pendingRange, updateHighlights]);
+    setPending(null);
+  }, [getLiveSelectionOffsets, updateHighlights, setPending]);
 
   // Xóa toàn bộ highlight trong bài đọc hiện tại
   const clearAllHighlights = useCallback(() => {
     updateHighlights(() => []);
     setToolbarPos(null);
-    setPendingRange(null);
-  }, [updateHighlights]);
+    setPending(null);
+  }, [updateHighlights, setPending]);
 
-  // Phím tắt Ctrl+H / Cmd+H để highlight nhanh
+  // Phím tắt Ctrl+H / Cmd+H để highlight nhanh (chỉ áp dụng cho vùng chọn trong textContentRef)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h') {
-        if (pendingRange) {
+        const liveOffsets = getLiveSelectionOffsets();
+        const sel = window.getSelection();
+        const hasOtherLiveSelection =
+          sel &&
+          !sel.isCollapsed &&
+          sel.toString().trim().length > 0 &&
+          sel.rangeCount > 0 &&
+          !liveOffsets;
+
+        if (hasOtherLiveSelection) return;
+
+        if (pendingRangeRef.current || liveOffsets) {
           e.preventDefault();
           applyHighlight();
         }
@@ -205,7 +263,7 @@ export default function TextHighlightViewer({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [pendingRange, applyHighlight]);
+  }, [getLiveSelectionOffsets, applyHighlight]);
 
   // Render thuần bằng React từ chuỗi gốc + danh sách khoảng highlight đã gộp
   const renderedContent = useMemo(() => {
@@ -266,10 +324,26 @@ export default function TextHighlightViewer({
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
           {pendingRange && (
             <button
+              ref={headerHighlightBtnRef}
               type="button"
               onMouseDown={(e) => e.preventDefault()}
-              onTouchStart={(e) => e.preventDefault()}
-              onClick={applyHighlight}
+              onTouchStart={() => {
+                toolbarInteractingRef.current = true;
+              }}
+              onTouchEnd={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                toolbarInteractingRef.current = false;
+                lastTouchEndAtRef.current = Date.now();
+                applyHighlight();
+              }}
+              onTouchCancel={() => {
+                toolbarInteractingRef.current = false;
+              }}
+              onClick={() => {
+                if (Date.now() - lastTouchEndAtRef.current < 400) return;
+                applyHighlight();
+              }}
               className="text-xs font-black px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-900 rounded-xl shadow-sm transition-all cursor-pointer flex items-center gap-1"
               title="Highlight đoạn văn bản đã bôi đen (Ctrl+H)"
             >
@@ -298,20 +372,48 @@ export default function TextHighlightViewer({
       {/* Nội dung bài đọc và Floating Toolbar */}
       <div
         ref={containerRef}
-        onMouseUp={handleMouseUp}
         onTouchEnd={handleTouchEnd}
         className="relative flex-1 min-h-0 p-6 md:p-8 overflow-y-auto custom-scrollbar select-text text-slate-800 leading-relaxed text-sm md:text-base font-serif"
       >
         {/* Floating Toolbar khi bôi đen */}
         {toolbarPos && (
           <div
+            ref={floatingToolbarRef}
             style={{ top: `${toolbarPos.top}px`, left: `${toolbarPos.left}px` }}
             className="absolute z-30 flex items-center gap-1 bg-slate-900 text-white px-2 py-1.5 rounded-xl shadow-xl border border-slate-700 animate-[fadeIn_0.15s_ease-out]"
             onMouseDown={(e) => e.preventDefault()}
+            onMouseUp={(e) => e.stopPropagation()}
+            onTouchStart={() => {
+              toolbarInteractingRef.current = true;
+            }}
+            onTouchEnd={(e) => {
+              e.stopPropagation();
+              toolbarInteractingRef.current = false;
+            }}
+            onTouchCancel={() => {
+              toolbarInteractingRef.current = false;
+            }}
           >
             <button
               type="button"
-              onClick={applyHighlight}
+              onMouseDown={(e) => e.preventDefault()}
+              onTouchStart={() => {
+                toolbarInteractingRef.current = true;
+              }}
+              onTouchEnd={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                toolbarInteractingRef.current = false;
+                lastTouchEndAtRef.current = Date.now();
+                applyHighlight();
+              }}
+              onTouchCancel={() => {
+                toolbarInteractingRef.current = false;
+              }}
+              onClick={() => {
+                if (Date.now() - lastTouchEndAtRef.current < 400) return;
+                applyHighlight();
+              }}
               className="flex items-center gap-1 px-2.5 py-1 text-xs font-bold bg-yellow-400 text-slate-900 rounded-lg hover:bg-yellow-300 transition-transform active:scale-95 cursor-pointer shadow-sm"
               title="Highlight vàng (Ctrl+H)"
             >
@@ -320,7 +422,24 @@ export default function TextHighlightViewer({
             </button>
             <button
               type="button"
-              onClick={removeHighlightFromSelection}
+              onMouseDown={(e) => e.preventDefault()}
+              onTouchStart={() => {
+                toolbarInteractingRef.current = true;
+              }}
+              onTouchEnd={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                toolbarInteractingRef.current = false;
+                lastTouchEndAtRef.current = Date.now();
+                removeHighlightFromSelection();
+              }}
+              onTouchCancel={() => {
+                toolbarInteractingRef.current = false;
+              }}
+              onClick={() => {
+                if (Date.now() - lastTouchEndAtRef.current < 400) return;
+                removeHighlightFromSelection();
+              }}
               className="flex items-center gap-1 px-2 py-1 text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
               title="Bỏ highlight đoạn này"
             >
