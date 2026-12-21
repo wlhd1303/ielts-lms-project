@@ -31,12 +31,12 @@ interface OnlineExamScoreboardSectionProps {
 }
 
 const AVATAR_TONES = [
-  'bg-[#16243D] text-[#FAF8F4]',
-  'bg-[#146C53] text-[#FAF8F4]',
-  'bg-[#1E4D8C] text-[#FAF8F4]',
-  'bg-[#8A4B11] text-[#FAF8F4]',
-  'bg-[#6B2D48] text-[#FAF8F4]',
-  'bg-[#354E5E] text-[#FAF8F4]',
+  'bg-blue-600 text-white',
+  'bg-emerald-700 text-white',
+  'bg-indigo-600 text-white',
+  'bg-violet-600 text-white',
+  'bg-amber-400 text-slate-900',
+  'bg-cyan-700 text-white',
 ];
 
 function getInitials(name: string): string {
@@ -54,11 +54,11 @@ function getAvatarTone(name: string): string {
 }
 
 function getBandTierBadge(score: number): string {
-  if (score >= 8.0) return 'bg-[#FCF5E6] text-[#8A4B11] border-[#E8CF96]';
-  if (score >= 7.0) return 'bg-[#E9F4F0] text-[#146C53] border-[#BBDAD0]';
-  if (score >= 6.0) return 'bg-[#ECF2FA] text-[#1E4D8C] border-[#C3D4EC]';
-  if (score >= 5.0) return 'bg-[#F3EFE7] text-[#3E3A32] border-[#DCD3C2]';
-  return 'bg-[#FBECEE] text-[#A62C3B] border-[#EBC3C9]';
+  if (score >= 8.0) return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+  if (score >= 7.0) return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+  if (score >= 6.0) return 'bg-sky-50 text-sky-700 border-sky-200';
+  if (score >= 5.0) return 'bg-amber-50 text-amber-700 border-amber-200';
+  return 'bg-rose-50 text-rose-700 border-rose-200';
 }
 
 function isSubmittedReg(r: TestEventRegistration): boolean {
@@ -135,11 +135,11 @@ export default function OnlineExamScoreboardSection({
 
     // Band Distribution (5 IELTS Tiers)
     const buckets = [
-      { label: '< 5.0', count: 0, color: 'bg-[#A62C3B]' },
-      { label: '5.0–5.5', count: 0, color: 'bg-[#B46212]' },
-      { label: '6.0–6.5', count: 0, color: 'bg-[#1E4D8C]' },
-      { label: '7.0–7.5', count: 0, color: 'bg-[#146C53]' },
-      { label: '8.0+', count: 0, color: 'bg-[#16243D]' },
+      { label: '< 5.0', count: 0, color: 'bg-rose-500' },
+      { label: '5.0–5.5', count: 0, color: 'bg-amber-500' },
+      { label: '6.0–6.5', count: 0, color: 'bg-sky-500' },
+      { label: '7.0–7.5', count: 0, color: 'bg-emerald-500' },
+      { label: '8.0+', count: 0, color: 'bg-indigo-600' },
     ];
     scoredList.forEach((s) => {
       if (s < 5.0) buckets[0].count++;
@@ -196,16 +196,16 @@ export default function OnlineExamScoreboardSection({
   };
 
   return (
-    <div className="editorial-scope space-y-5 animate-editorial-in">
-      {/* EDITORIAL SELECTOR & COMMAND BAR */}
-      <div className="editorial-paper rounded-3xl border p-5 md:p-6 space-y-4">
+    <div className="studio-scope space-y-5 animate-studio-in">
+      {/* SELECTOR & COMMAND BAR */}
+      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 md:p-6 space-y-4">
         <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4">
           <div className="space-y-2.5 flex-1 min-w-0">
-            <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#1E4D8C]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#1E4D8C]" />
-              <span>Results & Grading Ledger</span>
-            </div>
-            <h3 className="font-editorial text-2xl font-bold text-[#16243D] tracking-tight">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80">
+              <span className="w-1.5 h-1.5 rounded-full bg-indigo-600" />
+              <span>Bảng điểm & Chấm thi</span>
+            </span>
+            <h3 className="text-2xl font-extrabold text-slate-900 tracking-tight">
               Thi Online & Bảng Điểm Thí Sinh
             </h3>
 
@@ -213,7 +213,7 @@ export default function OnlineExamScoreboardSection({
               <select
                 value={selectedExamEventId}
                 onChange={(e) => handleSelectEvent(Number(e.target.value))}
-                className="px-3.5 py-2.5 bg-white border border-[#D8D0C0] focus:border-[#16243D] rounded-xl text-xs font-bold text-[#16243D] outline-none min-w-[260px] max-w-full cursor-pointer shadow-[0_1px_2px_rgba(22,36,61,0.04)]"
+                className="px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 rounded-xl text-xs font-bold text-slate-900 outline-none min-w-[260px] max-w-full cursor-pointer transition-all"
               >
                 <option value="" disabled>
                   -- Chọn kỳ thi để xem bảng điểm --
@@ -229,7 +229,7 @@ export default function OnlineExamScoreboardSection({
                 type="button"
                 onClick={onRefresh}
                 disabled={!selectedExamEventId || loadingRegistrations}
-                className="p-2.5 rounded-xl bg-white hover:bg-[#F3EFE7] text-[#5C6470] hover:text-[#16243D] border border-[#D8D0C0] transition-colors cursor-pointer disabled:opacity-40"
+                className="p-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-600 hover:text-blue-600 border border-slate-200 transition-colors cursor-pointer disabled:opacity-40"
                 title="Tải lại bảng điểm"
                 aria-label="Tải lại bảng điểm"
               >
@@ -243,7 +243,7 @@ export default function OnlineExamScoreboardSection({
               <button
                 type="button"
                 onClick={() => onOpenEditEvent(currentEvent)}
-                className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-[#F3EFE7] text-[#16243D] border border-[#D8D0C0] text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
               >
                 <CalendarIcon className="w-3.5 h-3.5" />
                 <span>Đổi lịch thi</span>
@@ -252,7 +252,7 @@ export default function OnlineExamScoreboardSection({
               <button
                 type="button"
                 onClick={() => onOpenLeaderboard(currentEvent)}
-                className="px-4 py-2.5 rounded-xl bg-[#B46212] hover:bg-[#9A530E] text-[#FAF8F4] text-xs font-bold shadow-[0_6px_16px_-6px_rgba(180,98,18,0.45)] transition-all active:scale-[0.98] cursor-pointer inline-flex items-center gap-1.5"
+                className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-900 text-xs font-bold shadow-sm shadow-amber-400/25 transition-all active:scale-[0.98] cursor-pointer inline-flex items-center gap-1.5"
               >
                 <TrophyIcon className="w-3.5 h-3.5" />
                 <span>Điều hành BXH</span>
@@ -261,7 +261,7 @@ export default function OnlineExamScoreboardSection({
               <button
                 type="button"
                 onClick={() => onOpenExamConfig(currentEvent)}
-                className="px-4 py-2.5 rounded-xl bg-[#16243D] hover:bg-[#1E3254] text-[#FAF8F4] text-xs font-bold shadow-[0_6px_16px_-6px_rgba(22,36,61,0.45)] transition-all active:scale-[0.98] cursor-pointer inline-flex items-center gap-1.5"
+                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm shadow-blue-600/25 transition-all active:scale-[0.98] cursor-pointer inline-flex items-center gap-1.5"
               >
                 <FileEditIcon className="w-3.5 h-3.5" />
                 <span>Soạn / Cấu hình đề</span>
@@ -272,8 +272,8 @@ export default function OnlineExamScoreboardSection({
 
         {/* Quick-select event pills */}
         {quickOnlineEvents.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-[#EAE4D9]">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#8A909B] mr-1">
+          <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-slate-100">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">
               Chuyển nhanh:
             </span>
             {quickOnlineEvents.map((ev) => {
@@ -285,8 +285,8 @@ export default function OnlineExamScoreboardSection({
                   onClick={() => handleSelectEvent(ev.id)}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border max-w-[220px] truncate ${
                     active
-                      ? 'bg-[#16243D] text-[#FAF8F4] border-[#16243D]'
-                      : 'bg-white text-[#5C6470] border-[#E5DFD3] hover:border-[#C7BDA9] hover:text-[#16243D]'
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-200 hover:text-blue-700'
                   }`}
                   title={ev.title}
                 >
@@ -299,25 +299,25 @@ export default function OnlineExamScoreboardSection({
 
         {/* Selected event metadata bar */}
         {currentEvent && (
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-2 text-[11px] font-medium text-[#5C6470]">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-2 text-[11px] font-medium text-slate-500">
             <span className="inline-flex items-center gap-1.5">
-              <CalendarIcon className="w-3.5 h-3.5 text-[#8A909B]" />
-              Ngày thi: <strong className="font-tabular text-[#16243D]">{currentEvent.eventDate}</strong>
+              <CalendarIcon className="w-3.5 h-3.5 text-slate-400" />
+              Ngày thi: <strong className="font-tabular text-slate-800">{currentEvent.eventDate}</strong>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <AwardIcon className="w-3.5 h-3.5 text-[#8A909B]" />
-              Kỹ năng: <strong className="text-[#16243D]">{currentEvent.skillType || 'READING'}</strong>
+              <AwardIcon className="w-3.5 h-3.5 text-slate-400" />
+              Kỹ năng: <strong className="text-slate-800">{currentEvent.skillType || 'READING'}</strong>
             </span>
             {typeof currentEvent.durationMinutes === 'number' && currentEvent.durationMinutes > 0 && (
               <span className="inline-flex items-center gap-1.5">
-                <ClockIcon className="w-3.5 h-3.5 text-[#8A909B]" />
-                Thời lượng: <strong className="font-tabular text-[#16243D]">{currentEvent.durationMinutes} phút</strong>
+                <ClockIcon className="w-3.5 h-3.5 text-slate-400" />
+                Thời lượng: <strong className="font-tabular text-slate-800">{currentEvent.durationMinutes} phút</strong>
               </span>
             )}
             <span className="inline-flex items-center gap-1.5">
               <span
                 className={`w-2 h-2 rounded-full ${
-                  currentEvent.isPublished ? 'bg-[#146C53]' : 'bg-[#B46212]'
+                  currentEvent.isPublished ? 'bg-emerald-500' : 'bg-amber-500'
                 }`}
               />
               {currentEvent.isPublished ? 'Đang công khai' : 'Đang tạm ẩn (Nháp)'}
@@ -328,14 +328,14 @@ export default function OnlineExamScoreboardSection({
 
       {/* MAIN BODY */}
       {!selectedExamEventId ? (
-        <div className="editorial-paper rounded-3xl border border-dashed border-[#D6CEBE] p-14 text-center space-y-3">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#F3EFE7] border border-[#E5DFD3] flex items-center justify-center text-[#16243D]">
+        <div className="bg-white rounded-3xl border border-dashed border-slate-300 p-14 text-center space-y-3">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
             <TrophyIcon className="w-6 h-6" />
           </div>
-          <h4 className="font-editorial text-lg font-bold text-[#16243D]">
+          <h4 className="text-lg font-extrabold text-slate-900">
             Chọn một kỳ thi để bắt đầu theo dõi
           </h4>
-          <p className="text-xs text-[#646B78] max-w-md mx-auto">
+          <p className="text-xs text-slate-500 max-w-md mx-auto">
             Xem phân bố điểm Band IELTS, trạng thái làm bài theo thời gian thực và chi tiết từng câu trả lời của thí sinh.
           </p>
         </div>
@@ -345,75 +345,75 @@ export default function OnlineExamScoreboardSection({
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
             {/* 4 KPI cards (7 cols on xl) */}
             <div className="xl:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-              <div className="editorial-card rounded-2xl p-4 flex flex-col justify-between">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-[#646B78]">
+              <div className="studio-card rounded-2xl p-4 flex flex-col justify-between">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
                   <span>Đăng ký</span>
-                  <UsersIcon className="w-3.5 h-3.5 text-[#8A909B]" />
+                  <UsersIcon className="w-3.5 h-3.5 text-slate-400" />
                 </div>
-                <div className="font-editorial font-tabular text-3xl font-bold text-[#16243D] mt-2 leading-none">
+                <div className="font-tabular text-3xl font-extrabold text-slate-900 mt-2 leading-none">
                   {metrics.total}
                 </div>
-                <div className="text-[10px] font-medium text-[#7A818E] mt-2">
+                <div className="text-[10px] font-medium text-slate-500 mt-2">
                   {metrics.registered} chưa vào thi
                 </div>
               </div>
 
-              <div className="editorial-card rounded-2xl p-4 flex flex-col justify-between">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-[#9A530E]">
+              <div className="studio-card rounded-2xl p-4 flex flex-col justify-between">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-amber-700">
                   <span>Đang làm bài</span>
                   <span
-                    className={`w-2 h-2 rounded-full bg-[#B46212] ${
+                    className={`w-2 h-2 rounded-full bg-amber-500 ${
                       metrics.inProgress > 0 ? 'animate-pulse' : 'opacity-40'
                     }`}
                   />
                 </div>
-                <div className="font-editorial font-tabular text-3xl font-bold text-[#B46212] mt-2 leading-none">
+                <div className="font-tabular text-3xl font-extrabold text-amber-600 mt-2 leading-none">
                   {metrics.inProgress}
                 </div>
-                <div className="text-[10px] font-medium text-[#7A818E] mt-2">
+                <div className="text-[10px] font-medium text-slate-500 mt-2">
                   Phiên thi đang mở
                 </div>
               </div>
 
-              <div className="editorial-card rounded-2xl p-4 flex flex-col justify-between">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-[#146C53]">
+              <div className="studio-card rounded-2xl p-4 flex flex-col justify-between">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-700">
                   <span>Đã nộp bài</span>
-                  <CheckCircleIcon className="w-3.5 h-3.5 text-[#146C53]" />
+                  <CheckCircleIcon className="w-3.5 h-3.5 text-emerald-600" />
                 </div>
-                <div className="font-editorial font-tabular text-3xl font-bold text-[#146C53] mt-2 leading-none">
+                <div className="font-tabular text-3xl font-extrabold text-emerald-600 mt-2 leading-none">
                   {metrics.submitted}
                 </div>
-                <div className="text-[10px] font-bold font-tabular text-[#146C53]/80 mt-2">
+                <div className="text-[10px] font-bold font-tabular text-emerald-600/80 mt-2">
                   {metrics.completionPct}% hoàn thành
                 </div>
               </div>
 
-              <div className="rounded-2xl p-4 bg-[#16243D] text-[#FAF8F4] flex flex-col justify-between shadow-[0_10px_24px_-12px_rgba(22,36,61,0.5)]">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-[#D6C39A]">
+              <div className="rounded-2xl p-4 bg-blue-600 bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex flex-col justify-between shadow-lg shadow-blue-600/20">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-blue-100">
                   <span>Band TB</span>
-                  <AwardIcon className="w-3.5 h-3.5 text-[#E3B86A]" />
+                  <AwardIcon className="w-3.5 h-3.5 text-amber-300" />
                 </div>
-                <div className="font-editorial font-tabular text-3xl font-bold text-white mt-2 leading-none">
+                <div className="font-tabular text-3xl font-extrabold text-white mt-2 leading-none">
                   {metrics.avgScore}
                 </div>
-                <div className="text-[10px] font-medium text-[#BAC4D4] mt-2 font-tabular">
-                  Cao nhất: <strong className="text-[#F1D59B]">{metrics.maxScore}</strong>
+                <div className="text-[10px] font-medium text-blue-100 mt-2 font-tabular">
+                  Cao nhất: <strong className="text-white">{metrics.maxScore}</strong>
                 </div>
               </div>
             </div>
 
             {/* Band Score Distribution Chart (5 cols on xl) */}
-            <div className="xl:col-span-5 editorial-card rounded-2xl p-4 flex flex-col justify-between gap-2.5">
+            <div className="xl:col-span-5 studio-card rounded-2xl p-4 flex flex-col justify-between gap-2.5">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#16243D] block">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-900 block">
                     Phổ điểm Band IELTS
                   </span>
-                  <span className="text-[10px] text-[#7A818E]">
+                  <span className="text-[10px] text-slate-500">
                     Phân bổ theo {metrics.scoredCount} bài đã có điểm
                   </span>
                 </div>
-                <span className="font-tabular text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FAF8F4] border border-[#E5DFD3] text-[#5C6470]">
+                <span className="font-tabular text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-50 border border-slate-200 text-slate-600">
                   5 nhóm
                 </span>
               </div>
@@ -423,16 +423,16 @@ export default function OnlineExamScoreboardSection({
                   const widthPct = metrics.scoredCount > 0 ? Math.round((bucket.count / metrics.maxBucket) * 100) : 0;
                   return (
                     <div key={bucket.label} className="flex items-center gap-2.5 text-[11px]">
-                      <span className="font-tabular font-bold text-[#5C6470] w-14 shrink-0">
+                      <span className="font-tabular font-bold text-slate-600 w-14 shrink-0">
                         {bucket.label}
                       </span>
-                      <div className="flex-1 h-2.5 rounded-full bg-[#F3EFE7] overflow-hidden">
+                      <div className="flex-1 h-2.5 rounded-full bg-slate-100 overflow-hidden">
                         <div
                           className={`h-full rounded-full transition-all duration-500 ${bucket.color}`}
                           style={{ width: `${bucket.count > 0 ? Math.max(8, widthPct) : 0}%` }}
                         />
                       </div>
-                      <span className="font-tabular font-bold text-[#16243D] w-6 text-right shrink-0">
+                      <span className="font-tabular font-bold text-slate-900 w-6 text-right shrink-0">
                         {bucket.count}
                       </span>
                     </div>
@@ -443,18 +443,18 @@ export default function OnlineExamScoreboardSection({
           </div>
 
           {/* FILTERABLE SCOREBOARD TABLE */}
-          <div className="editorial-card rounded-3xl overflow-hidden">
+          <div className="studio-card rounded-3xl overflow-hidden">
             {/* Table Toolbar */}
-            <div className="p-4 md:px-6 bg-[#FAF8F4] border-b border-[#EAE4D9] space-y-3">
+            <div className="p-4 md:px-6 bg-slate-50/70 border-b border-slate-200/80 space-y-3">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
-                  <h4 className="font-editorial text-lg font-bold text-[#16243D]">
-                    Sổ điểm thí sinh{' '}
-                    <span className="font-tabular text-sm font-semibold text-[#7A818E]">
+                  <h4 className="text-lg font-extrabold text-slate-900">
+                    Danh sách điểm thí sinh{' '}
+                    <span className="font-tabular text-sm font-semibold text-slate-400">
                       ({filteredRegistrations.length}/{registrations.length})
                     </span>
                   </h4>
-                  <p className="text-[11px] text-[#646B78]">
+                  <p className="text-[11px] text-slate-500">
                     Đối chiếu số câu đúng, Band Score quy đổi và điều phối thi lại cho từng thí sinh.
                   </p>
                 </div>
@@ -464,7 +464,7 @@ export default function OnlineExamScoreboardSection({
                     <select
                       value={shiftFilter}
                       onChange={(e) => setShiftFilter(e.target.value)}
-                      className="px-3 py-1.5 bg-white border border-[#DED6C6] rounded-xl text-xs font-semibold text-[#16243D] outline-none focus:border-[#16243D] cursor-pointer"
+                      className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 cursor-pointer"
                     >
                       <option value="ALL">Tất cả ca thi</option>
                       {shiftOptions.map((sh) => (
@@ -476,19 +476,19 @@ export default function OnlineExamScoreboardSection({
                   )}
 
                   <div className="relative">
-                    <SearchIcon className="w-3.5 h-3.5 text-[#8A909B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <SearchIcon className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
                       placeholder="Tìm tên, email, SĐT..."
-                      className="pl-8 pr-7 py-1.5 bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl text-xs font-medium text-[#16243D] placeholder:text-[#9AA0AC] outline-none w-52"
+                      className="pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 rounded-xl text-xs font-medium text-slate-900 placeholder:text-slate-400 outline-none w-52 transition-all"
                     />
                     {searchTerm && (
                       <button
                         type="button"
                         onClick={() => setSearchTerm('')}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A909B] hover:text-[#16243D] text-xs font-bold cursor-pointer"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs font-bold cursor-pointer"
                       >
                         ×
                       </button>
@@ -516,14 +516,14 @@ export default function OnlineExamScoreboardSection({
                       onClick={() => setStatusFilter(pill.key)}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border inline-flex items-center gap-1.5 ${
                         active
-                          ? 'bg-[#16243D] text-[#FAF8F4] border-[#16243D]'
-                          : 'bg-white text-[#5C6470] border-[#E5DFD3] hover:border-[#C7BDA9]'
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                          : 'bg-white text-slate-600 border-slate-200 hover:border-blue-200 hover:text-blue-700'
                       }`}
                     >
                       <span>{pill.label}</span>
                       <span
                         className={`font-tabular text-[10px] ${
-                          active ? 'text-[#D6C39A]' : 'text-[#8A909B]'
+                          active ? 'text-blue-100' : 'text-slate-400'
                         }`}
                       >
                         {pill.count}
@@ -538,7 +538,7 @@ export default function OnlineExamScoreboardSection({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-[#F6F3EC] text-[#646B78] uppercase text-[10px] font-bold tracking-[0.08em] border-b border-[#EAE4D9]">
+                  <tr className="bg-slate-50/80 text-slate-500 uppercase text-[10px] font-bold tracking-[0.08em] border-b border-slate-200/80">
                     <th className="py-3 px-4 md:pl-6">Thí sinh</th>
                     <th className="py-3 px-3">Ca thi</th>
                     <th className="py-3 px-3">Trạng thái</th>
@@ -549,19 +549,19 @@ export default function OnlineExamScoreboardSection({
                     <th className="py-3 px-4 md:pr-6 text-right">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F0EBE1]">
+                <tbody className="divide-y divide-slate-100">
                   {loadingRegistrations ? (
                     <tr>
                       <td colSpan={8} className="py-14 text-center">
-                        <div className="inline-flex items-center gap-2.5 text-xs font-semibold text-[#5C6470]">
-                          <span className="w-4 h-4 rounded-full border-2 border-[#16243D] border-t-transparent animate-spin" />
+                        <div className="inline-flex items-center gap-2.5 text-xs font-semibold text-slate-500">
+                          <span className="w-4 h-4 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
                           Đang tải bảng điểm thí sinh...
                         </div>
                       </td>
                     </tr>
                   ) : filteredRegistrations.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-12 text-center text-[#7A818E] text-xs">
+                      <td colSpan={8} className="py-12 text-center text-slate-400 text-xs">
                         {registrations.length === 0
                           ? 'Chưa có thí sinh nào đăng ký tham gia kỳ thi này.'
                           : 'Không có thí sinh nào khớp với bộ lọc hiện tại.'}
@@ -576,22 +576,22 @@ export default function OnlineExamScoreboardSection({
                       return (
                         <tr
                           key={reg.id}
-                          className="hover:bg-[#FAF8F4] transition-colors"
+                          className="hover:bg-slate-50/80 transition-colors"
                         >
                           <td className="py-3.5 px-4 md:pl-6">
                             <div className="flex items-center gap-3">
                               <div
-                                className={`w-8 h-8 rounded-full font-editorial text-xs font-bold flex items-center justify-center shrink-0 ${getAvatarTone(
+                                className={`w-8 h-8 rounded-full text-xs font-bold flex items-center justify-center shrink-0 shadow-2xs ${getAvatarTone(
                                   reg.fullName || 'U'
                                 )}`}
                               >
                                 {getInitials(reg.fullName || 'U')}
                               </div>
                               <div className="min-w-0">
-                                <div className="font-bold text-[#16243D] truncate">
+                                <div className="font-bold text-slate-900 truncate">
                                   {reg.fullName}
                                 </div>
-                                <div className="text-[11px] text-[#7A818E] truncate">
+                                <div className="text-[11px] text-slate-400 truncate">
                                   {reg.email || reg.phone || '(Không có liên hệ)'}
                                 </div>
                               </div>
@@ -599,11 +599,11 @@ export default function OnlineExamScoreboardSection({
                           </td>
 
                           <td className="py-3.5 px-3">
-                            <span className="inline-block px-2 py-0.5 rounded-md bg-[#FAF8F4] border border-[#E5DFD3] font-semibold text-[#16243D] text-[11px]">
+                            <span className="inline-block px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 font-semibold text-slate-800 text-[11px]">
                               {reg.shift?.shiftName || '—'}
                             </span>
                             {reg.shift?.startTime && (
-                              <span className="font-tabular text-[10px] text-[#8A909B] block mt-0.5">
+                              <span className="font-tabular text-[10px] text-slate-400 block mt-0.5">
                                 {reg.shift.startTime} – {reg.shift.endTime}
                               </span>
                             )}
@@ -613,23 +613,23 @@ export default function OnlineExamScoreboardSection({
                             <span
                               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border whitespace-nowrap ${
                                 submitted
-                                  ? 'bg-[#E9F4F0] text-[#146C53] border-[#BBDAD0]'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                   : inProgress
-                                  ? 'bg-[#FCF2E6] text-[#9A530E] border-[#ECCBA2]'
+                                  ? 'bg-amber-50 text-amber-700 border-amber-200'
                                   : cancelled
-                                  ? 'bg-[#FBECEE] text-[#A62C3B] border-[#EBC3C9]'
-                                  : 'bg-[#F3EFE7] text-[#5C6470] border-[#DED6C6]'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200'
                               }`}
                             >
                               <span
                                 className={`w-1.5 h-1.5 rounded-full ${
                                   submitted
-                                    ? 'bg-[#146C53]'
+                                    ? 'bg-emerald-500'
                                     : inProgress
-                                    ? 'bg-[#B46212] animate-pulse'
+                                    ? 'bg-amber-500 animate-pulse'
                                     : cancelled
-                                    ? 'bg-[#A62C3B]'
-                                    : 'bg-[#8A909B]'
+                                    ? 'bg-rose-500'
+                                    : 'bg-slate-400'
                                 }`}
                               />
                               {submitted
@@ -645,48 +645,48 @@ export default function OnlineExamScoreboardSection({
                           <td className="py-3.5 px-3 text-center">
                             {reg.scoreListening !== null && reg.scoreListening !== undefined ? (
                               <div>
-                                <span className="font-tabular font-bold text-[#146C53] text-sm">
+                                <span className="font-tabular font-bold text-emerald-600 text-sm">
                                   {reg.scoreListening.toFixed(1)}
                                 </span>
-                                <span className="font-tabular text-[10px] text-[#8A909B] block">
+                                <span className="font-tabular text-[10px] text-slate-400 block">
                                   {reg.listeningCorrectCount || 0}/40
                                 </span>
                               </div>
                             ) : (
-                              <span className="text-[#C7C0B3]">—</span>
+                              <span className="text-slate-300">—</span>
                             )}
                           </td>
 
                           <td className="py-3.5 px-3 text-center">
                             {reg.scoreReading !== null && reg.scoreReading !== undefined ? (
                               <div>
-                                <span className="font-tabular font-bold text-[#1E4D8C] text-sm">
+                                <span className="font-tabular font-bold text-blue-600 text-sm">
                                   {reg.scoreReading.toFixed(1)}
                                 </span>
-                                <span className="font-tabular text-[10px] text-[#8A909B] block">
+                                <span className="font-tabular text-[10px] text-slate-400 block">
                                   {reg.readingCorrectCount || 0}/40
                                 </span>
                               </div>
                             ) : (
-                              <span className="text-[#C7C0B3]">—</span>
+                              <span className="text-slate-300">—</span>
                             )}
                           </td>
 
                           <td className="py-3.5 px-3 text-center">
                             {reg.overallScore !== null && reg.overallScore !== undefined ? (
                               <span
-                                className={`inline-block font-editorial font-tabular font-bold text-sm px-2.5 py-0.5 rounded-lg border ${getBandTierBadge(
+                                className={`inline-block font-tabular font-extrabold text-sm px-2.5 py-0.5 rounded-lg border ${getBandTierBadge(
                                   reg.overallScore
                                 )}`}
                               >
                                 {reg.overallScore.toFixed(1)}
                               </span>
                             ) : (
-                              <span className="text-[#C7C0B3]">—</span>
+                              <span className="text-slate-300">—</span>
                             )}
                           </td>
 
-                          <td className="py-3.5 px-3 font-tabular text-[11px] text-[#646B78] whitespace-nowrap">
+                          <td className="py-3.5 px-3 font-tabular text-[11px] text-slate-500 whitespace-nowrap">
                             {reg.examSubmittedAt
                               ? new Date(reg.examSubmittedAt).toLocaleString('vi-VN', {
                                   hour: '2-digit',
@@ -703,7 +703,7 @@ export default function OnlineExamScoreboardSection({
                                 <button
                                   type="button"
                                   onClick={() => onViewDetail(reg.id)}
-                                  className="px-2.5 py-1.5 rounded-lg bg-[#ECF2FA] hover:bg-[#DCE7F6] text-[#1E4D8C] border border-[#C3D4EC] font-semibold transition-colors cursor-pointer text-[11px] inline-flex items-center gap-1"
+                                  className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-semibold transition-colors cursor-pointer text-[11px] inline-flex items-center gap-1"
                                   title="Xem chi tiết bài làm 40 câu"
                                 >
                                   <EyeIcon className="w-3 h-3" />
@@ -715,7 +715,7 @@ export default function OnlineExamScoreboardSection({
                                   type="button"
                                   disabled={resettingRegId === reg.id}
                                   onClick={() => onResetStudent(reg.id, reg.fullName)}
-                                  className="px-2.5 py-1.5 rounded-lg bg-[#FCF2E6] hover:bg-[#F7E5CD] text-[#9A530E] border border-[#ECCBA2] font-semibold transition-colors cursor-pointer text-[11px] inline-flex items-center gap-1 disabled:opacity-50"
+                                  className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-semibold transition-colors cursor-pointer text-[11px] inline-flex items-center gap-1 disabled:opacity-50"
                                   title="Cho thí sinh thi lại từ đầu"
                                 >
                                   <RotateCcwIcon className="w-3 h-3" />
@@ -725,7 +725,7 @@ export default function OnlineExamScoreboardSection({
                               <button
                                 type="button"
                                 onClick={() => onOpenScoreStudent(reg)}
-                                className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#F3EFE7] text-[#16243D] border border-[#DED6C6] font-semibold transition-colors cursor-pointer text-[11px]"
+                                className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold transition-colors cursor-pointer text-[11px]"
                                 title="Sửa điểm hoặc thêm nhận xét"
                               >
                                 Chấm điểm

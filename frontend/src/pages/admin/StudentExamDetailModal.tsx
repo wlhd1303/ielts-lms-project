@@ -144,9 +144,9 @@ export default function StudentExamDetailModal({
       const el = document.getElementById(`review_q_${skill}_${num}`);
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        el.classList.add('ring-2', 'ring-[#B46212]');
+        el.classList.add('ring-2', 'ring-blue-500');
         scrollTimersRef.current.inner = window.setTimeout(
-          () => el.classList.remove('ring-2', 'ring-[#B46212]'),
+          () => el.classList.remove('ring-2', 'ring-blue-500'),
           1400
         );
       }
@@ -154,21 +154,21 @@ export default function StudentExamDetailModal({
   };
 
   return (
-    <div className="editorial-scope fixed inset-0 z-50 bg-[#16243D]/60 backdrop-blur-xs flex items-center justify-center p-3 md:p-6 animate-fadeIn">
-      <div className="bg-white w-full max-w-4xl max-h-[92vh] rounded-3xl border border-[#E5DFD3] shadow-2xl flex flex-col overflow-hidden animate-scaleUp">
+    <div className="studio-scope fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-3 md:p-6 animate-fadeIn">
+      <div className="bg-white w-full max-w-4xl max-h-[92vh] rounded-3xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden animate-scaleUp">
         {/* Header */}
-        <div className="px-6 py-4 bg-[#FAF8F4] border-b border-[#EAE4D9] flex items-center justify-between gap-3 shrink-0">
+        <div className="px-6 py-4 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-xl bg-[#16243D] text-[#E3B86A] flex items-center justify-center shrink-0">
+            <span className="w-10 h-10 rounded-xl bg-blue-600 bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
               <FileTextIcon className="w-5 h-5" />
             </span>
             <div className="min-w-0">
-              <h3 className="font-editorial text-lg font-bold text-[#16243D] leading-tight">
+              <h3 className="text-lg font-extrabold text-slate-900 leading-tight">
                 Chi Tiết Bài Làm Thí Sinh
               </h3>
               {detail && (
-                <p className="text-xs text-[#5C6470] font-medium mt-0.5 truncate">
-                  <strong className="text-[#16243D]">{detail.studentName}</strong> · {detail.eventTitle} ({detail.shiftName})
+                <p className="text-xs text-slate-500 font-medium mt-0.5 truncate">
+                  <strong className="text-slate-900">{detail.studentName}</strong> · {detail.eventTitle} ({detail.shiftName})
                 </p>
               )}
             </div>
@@ -176,7 +176,7 @@ export default function StudentExamDetailModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[#EFEAE0] hover:bg-[#E2DBCD] text-[#5C6470] hover:text-[#16243D] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            className="w-8 h-8 rounded-full bg-slate-200/80 hover:bg-slate-300/80 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer shrink-0"
             aria-label="Đóng"
           >
             <CloseIcon className="w-4 h-4" />
@@ -184,14 +184,14 @@ export default function StudentExamDetailModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5 md:p-7 space-y-6 custom-scrollbar bg-[#FCFBF8]">
+        <div className="flex-1 overflow-y-auto p-5 md:p-7 space-y-6 custom-scrollbar bg-slate-50/40">
           {loading ? (
-            <div className="py-20 text-center text-xs text-[#646B78] font-semibold inline-flex items-center justify-center gap-2 w-full">
-              <span className="w-4 h-4 rounded-full border-2 border-[#16243D] border-t-transparent animate-spin" />
+            <div className="py-20 text-center text-xs text-slate-500 font-semibold inline-flex items-center justify-center gap-2 w-full">
+              <span className="w-4 h-4 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
               Đang tải chi tiết bài thi...
             </div>
           ) : !detail ? (
-            <div className="py-12 text-center text-[#7A818E] text-xs">
+            <div className="py-12 text-center text-slate-400 text-xs">
               Không tìm thấy dữ liệu bài thi.
             </div>
           ) : (
@@ -199,22 +199,22 @@ export default function StudentExamDetailModal({
               {/* Score Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 {detail.scoreListening !== null && detail.scoreListening !== undefined && (
-                  <div className="editorial-card rounded-2xl p-4 space-y-2">
-                    <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#146C53]">
+                  <div className="studio-card rounded-2xl p-4 space-y-2 border-emerald-200/70">
+                    <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-emerald-700">
                       <span className="inline-flex items-center gap-1.5">
                         <HeadphonesIcon className="w-3.5 h-3.5" />
                         Listening
                       </span>
-                      <span className="font-tabular text-[#646B78]">
+                      <span className="font-tabular text-slate-500">
                         {detail.listeningCorrectCount || 0}/40
                       </span>
                     </div>
-                    <div className="font-editorial font-tabular text-4xl font-bold text-[#146C53] leading-none">
+                    <div className="font-tabular text-4xl font-extrabold text-emerald-600 leading-none">
                       {detail.scoreListening.toFixed(1)}
                     </div>
-                    <div className="h-1.5 rounded-full bg-[#EFEAE0] overflow-hidden">
+                    <div className="h-1.5 rounded-full bg-emerald-100 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-[#146C53] transition-all duration-500"
+                        className="h-full rounded-full bg-emerald-500 transition-all duration-500"
                         style={{ width: `${Math.min(100, ((detail.listeningCorrectCount || 0) / 40) * 100)}%` }}
                       />
                     </div>
@@ -222,22 +222,22 @@ export default function StudentExamDetailModal({
                 )}
 
                 {detail.scoreReading !== null && detail.scoreReading !== undefined && (
-                  <div className="editorial-card rounded-2xl p-4 space-y-2">
-                    <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#1E4D8C]">
+                  <div className="studio-card rounded-2xl p-4 space-y-2 border-blue-200/70">
+                    <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-blue-700">
                       <span className="inline-flex items-center gap-1.5">
                         <BookOpenIcon className="w-3.5 h-3.5" />
                         Reading
                       </span>
-                      <span className="font-tabular text-[#646B78]">
+                      <span className="font-tabular text-slate-500">
                         {detail.readingCorrectCount || 0}/40
                       </span>
                     </div>
-                    <div className="font-editorial font-tabular text-4xl font-bold text-[#1E4D8C] leading-none">
+                    <div className="font-tabular text-4xl font-extrabold text-blue-600 leading-none">
                       {detail.scoreReading.toFixed(1)}
                     </div>
-                    <div className="h-1.5 rounded-full bg-[#EFEAE0] overflow-hidden">
+                    <div className="h-1.5 rounded-full bg-blue-100 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-[#1E4D8C] transition-all duration-500"
+                        className="h-full rounded-full bg-blue-600 transition-all duration-500"
                         style={{ width: `${Math.min(100, ((detail.readingCorrectCount || 0) / 40) * 100)}%` }}
                       />
                     </div>
@@ -245,20 +245,20 @@ export default function StudentExamDetailModal({
                 )}
 
                 {detail.overallScore !== null && detail.overallScore !== undefined && (
-                  <div className="rounded-2xl p-4 bg-[#16243D] text-[#FAF8F4] space-y-2 shadow-[0_10px_24px_-12px_rgba(22,36,61,0.5)]">
-                    <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#E3B86A]">
+                  <div className="rounded-2xl p-4 bg-blue-600 bg-gradient-to-br from-blue-600 to-indigo-600 text-white space-y-2 shadow-lg shadow-blue-600/20">
+                    <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-blue-100">
                       <span className="inline-flex items-center gap-1.5">
-                        <AwardIcon className="w-3.5 h-3.5" />
+                        <AwardIcon className="w-3.5 h-3.5 text-amber-300" />
                         Overall Band
                       </span>
-                      <span className="text-[10px] text-[#BAC4D4] normal-case font-medium">
+                      <span className="text-[10px] text-blue-100/90 normal-case font-medium">
                         Quy đổi chuẩn
                       </span>
                     </div>
-                    <div className="font-editorial font-tabular text-4xl font-bold text-white leading-none">
+                    <div className="font-tabular text-4xl font-extrabold text-white leading-none">
                       {detail.overallScore.toFixed(1)}
                     </div>
-                    <div className="text-[11px] text-[#D6C39A] font-tabular font-semibold">
+                    <div className="text-[11px] text-blue-100 font-tabular font-semibold">
                       Đúng {summary.correct}/{summary.total} câu ({summary.total > 0 ? Math.round((summary.correct / summary.total) * 100) : 0}%)
                     </div>
                   </div>
@@ -267,23 +267,23 @@ export default function StudentExamDetailModal({
 
               {/* Interactive Answer Matrix (Q1–Q40 visual overview) */}
               {reviewDetails.length > 0 && (
-                <div className="editorial-card rounded-2xl p-4 md:p-5 space-y-3">
+                <div className="studio-card rounded-2xl p-4 md:p-5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-[#16243D]">
+                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
                         Bản đồ đáp án (Nhấp số câu để cuộn nhanh)
                       </h4>
-                      <p className="text-[11px] text-[#7A818E]">
+                      <p className="text-[11px] text-slate-500">
                         Dễ dàng nhận diện cụm câu sai liên tiếp để phản hồi học viên.
                       </p>
                     </div>
                     <div className="flex items-center gap-3 text-[11px] font-semibold">
-                      <span className="inline-flex items-center gap-1 text-[#146C53]">
-                        <span className="w-2.5 h-2.5 rounded-sm bg-[#146C53]" />
+                      <span className="inline-flex items-center gap-1 text-emerald-700">
+                        <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
                         Đúng ({summary.correct})
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[#A62C3B]">
-                        <span className="w-2.5 h-2.5 rounded-sm bg-[#A62C3B]" />
+                      <span className="inline-flex items-center gap-1 text-rose-700">
+                        <span className="w-2.5 h-2.5 rounded-sm bg-rose-500" />
                         Sai / Trống ({summary.wrong})
                       </span>
                     </div>
@@ -299,7 +299,7 @@ export default function StudentExamDetailModal({
                     ).map((group) => (
                       <div key={group.skill ?? 'all'} className="space-y-1.5">
                         {group.skill && (
-                          <div className="text-[11px] font-bold uppercase tracking-wider text-[#5C6470]">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
                             {group.skill} ({group.items.length} câu)
                           </div>
                         )}
@@ -314,8 +314,8 @@ export default function StudentExamDetailModal({
                                 title={`${q.skill} #${q.questionNumber}: ${q.studentAnswer || '(Trống)'} → ${q.correctAnswer}`}
                                 className={`h-8 rounded-lg font-tabular text-[11px] font-bold transition-transform hover:scale-105 cursor-pointer border ${
                                   isOk
-                                    ? 'bg-[#E9F4F0] text-[#146C53] border-[#BBDAD0] hover:bg-[#D5ECE4]'
-                                    : 'bg-[#FBECEE] text-[#A62C3B] border-[#EBC3C9] hover:bg-[#F5D6DB]'
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                                    : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
                                 }`}
                               >
                                 {q.questionNumber}
@@ -332,18 +332,18 @@ export default function StudentExamDetailModal({
               {/* Detailed Question List with Filters */}
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#16243D] uppercase tracking-wider">
+                  <span className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
                     Đối chiếu chi tiết ({filteredDetails.length}/{summary.total})
                   </span>
 
                   <div className="flex flex-wrap items-center gap-2">
                     {skillSet.length > 1 && (
-                      <div className="flex items-center bg-[#F3EFE7] border border-[#E5DFD3] p-0.5 rounded-xl">
+                      <div className="flex items-center bg-slate-100 border border-slate-200/70 p-0.5 rounded-xl">
                         <button
                           type="button"
                           onClick={() => setActiveSkillFilter('ALL')}
                           className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
-                            activeSkillFilter === 'ALL' ? 'bg-white text-[#16243D] shadow-2xs' : 'text-[#5C6470]'
+                            activeSkillFilter === 'ALL' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
                           }`}
                         >
                           Cả hai
@@ -354,7 +354,7 @@ export default function StudentExamDetailModal({
                             type="button"
                             onClick={() => setActiveSkillFilter(sk)}
                             className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
-                              activeSkillFilter === sk ? 'bg-white text-[#16243D] shadow-2xs' : 'text-[#5C6470]'
+                              activeSkillFilter === sk ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
                             }`}
                           >
                             {sk}
@@ -363,7 +363,7 @@ export default function StudentExamDetailModal({
                       </div>
                     )}
 
-                    <div className="flex items-center bg-[#F3EFE7] border border-[#E5DFD3] p-0.5 rounded-xl">
+                    <div className="flex items-center bg-slate-100 border border-slate-200/70 p-0.5 rounded-xl">
                       {(
                         [
                           { key: 'ALL', label: `Tất cả (${summary.total})` },
@@ -377,8 +377,8 @@ export default function StudentExamDetailModal({
                           onClick={() => setAnswerFilter(tab.key)}
                           className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
                             answerFilter === tab.key
-                              ? 'bg-[#16243D] text-[#FAF8F4]'
-                              : 'text-[#5C6470] hover:text-[#16243D]'
+                              ? 'bg-blue-600 text-white shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >
                           {tab.label}
@@ -398,37 +398,37 @@ export default function StudentExamDetailModal({
                           id={`review_q_${q.skill}_${q.questionNumber}`}
                           className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 text-xs transition-all ${
                             isCorrect
-                              ? 'bg-white border-[#CBE2DA]'
-                              : 'bg-[#FEF8F9] border-[#EBC3C9]'
+                              ? 'bg-white border-emerald-200/80'
+                              : 'bg-rose-50/50 border-rose-200'
                           }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <span
                               className={`w-7 h-7 rounded-lg flex items-center justify-center font-tabular font-bold text-[11px] text-white shrink-0 ${
-                                isCorrect ? 'bg-[#146C53]' : 'bg-[#A62C3B]'
+                                isCorrect ? 'bg-emerald-600' : 'bg-rose-600'
                               }`}
                             >
                               {q.questionNumber}
                             </span>
                             <div className="min-w-0">
-                              <span className="font-bold text-[#16243D] block">
+                              <span className="font-bold text-slate-900 block">
                                 {q.skill} · Câu {q.questionNumber}
                               </span>
-                              <div className="flex items-center gap-x-3 gap-y-0.5 mt-0.5 text-[11px] flex-wrap text-[#5C6470]">
+                              <div className="flex items-center gap-x-3 gap-y-0.5 mt-0.5 text-[11px] flex-wrap text-slate-500">
                                 <span>
                                   Trả lời:{' '}
                                   <strong
                                     className={`font-tabular ${
-                                      isCorrect ? 'text-[#146C53]' : 'text-[#A62C3B]'
+                                      isCorrect ? 'text-emerald-700' : 'text-rose-700'
                                     }`}
                                   >
                                     {q.studentAnswer || '(Bỏ trống)'}
                                   </strong>
                                 </span>
-                                <span className="text-[#D2C9B8]">|</span>
+                                <span className="text-slate-300">|</span>
                                 <span>
                                   Đáp án chuẩn:{' '}
-                                  <strong className="font-tabular text-[#16243D]">
+                                  <strong className="font-tabular text-slate-900">
                                     {q.correctAnswer}
                                   </strong>
                                 </span>
@@ -439,8 +439,8 @@ export default function StudentExamDetailModal({
                           <span
                             className={`px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 inline-flex items-center gap-1 border ${
                               isCorrect
-                                ? 'bg-[#E9F4F0] text-[#146C53] border-[#BBDAD0]'
-                                : 'bg-[#FBECEE] text-[#A62C3B] border-[#EBC3C9]'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-rose-50 text-rose-700 border-rose-200'
                             }`}
                           >
                             {isCorrect ? (
@@ -459,7 +459,7 @@ export default function StudentExamDetailModal({
                       );
                     })
                   ) : (
-                    <div className="text-center py-8 text-[#7A818E] text-xs italic bg-white rounded-2xl border border-[#EAE4D9]">
+                    <div className="text-center py-8 text-slate-400 text-xs italic bg-white rounded-2xl border border-slate-200">
                       {reviewDetails.length === 0
                         ? 'Học viên chưa nộp bài hoặc chưa có câu hỏi nào được lưu.'
                         : 'Không có câu hỏi nào thuộc bộ lọc này.'}
@@ -472,9 +472,9 @@ export default function StudentExamDetailModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 bg-[#FAF8F4] border-t border-[#EAE4D9] space-y-2 shrink-0">
+        <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-200/80 space-y-2 shrink-0">
           {downloadError && (
-            <div className="px-3.5 py-2 bg-[#FBECEE] border border-[#EBC3C9] text-[#A62C3B] rounded-xl text-xs font-semibold flex items-center justify-between gap-2">
+            <div className="px-3.5 py-2 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-semibold flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5">
                 <AlertTriangleIcon className="w-3.5 h-3.5 shrink-0" />
                 {downloadError}
@@ -482,7 +482,7 @@ export default function StudentExamDetailModal({
               <button
                 type="button"
                 onClick={() => setDownloadError(null)}
-                className="text-[#A62C3B] hover:opacity-75 cursor-pointer font-bold"
+                className="text-rose-700 hover:opacity-75 cursor-pointer font-bold"
               >
                 <CloseIcon className="w-3.5 h-3.5" />
               </button>
@@ -495,7 +495,7 @@ export default function StudentExamDetailModal({
                   type="button"
                   onClick={handleRegradeEvent}
                   disabled={regrading}
-                  className="px-3 py-2 bg-white hover:bg-[#ECF2FA] text-[#1E4D8C] border border-[#C3D4EC] rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+                  className="px-3 py-2 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
                 >
                   <RefreshIcon className={`w-3.5 h-3.5 ${regrading ? 'animate-spin' : ''}`} />
                   <span>{regrading ? 'Đang chấm lại...' : 'Chấm lại'}</span>
@@ -506,7 +506,7 @@ export default function StudentExamDetailModal({
                   type="button"
                   disabled={downloadingPdf !== null}
                   onClick={() => handleDownloadPdf('exam')}
-                  className="px-3.5 py-2 bg-white hover:bg-[#F3EFE7] text-[#16243D] border border-[#DED6C6] rounded-xl text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
+                  className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
                   title="Tải file PDF đề thi"
                 >
                   <DownloadIcon className="w-3.5 h-3.5" />
@@ -520,7 +520,7 @@ export default function StudentExamDetailModal({
                     type="button"
                     disabled={downloadingPdf !== null}
                     onClick={() => handleDownloadPdf('audio')}
-                    className="px-3.5 py-2 bg-white hover:bg-[#E9F4F0] text-[#146C53] border border-[#BBDAD0] rounded-xl text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
+                    className="px-3.5 py-2 bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
                     title="Tải file Audio đề thi Listening (MP3)"
                   >
                     <HeadphonesIcon className="w-3.5 h-3.5" />
@@ -533,7 +533,7 @@ export default function StudentExamDetailModal({
                     type="button"
                     disabled={downloadingPdf !== null}
                     onClick={() => handleDownloadPdf('answer')}
-                    className="px-3.5 py-2 bg-[#16243D] hover:bg-[#1E3254] text-[#FAF8F4] rounded-xl text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
+                    className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm shadow-blue-600/20 transition-all cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
                     title="Tải file PDF phiếu đối chiếu đáp án & bài làm"
                   >
                     <FileTextIcon className="w-3.5 h-3.5" />
@@ -542,7 +542,7 @@ export default function StudentExamDetailModal({
                   <button
                     type="button"
                     onClick={() => exportAnswerSheetCsv(detail)}
-                    className="px-3.5 py-2 bg-[#E9F4F0] hover:bg-[#D5ECE4] text-[#146C53] border border-[#BBDAD0] rounded-xl text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5"
+                    className="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5"
                     title="Tải bảng đối chiếu ra file CSV mở bằng Excel"
                   >
                     <DownloadIcon className="w-3.5 h-3.5" />
@@ -554,7 +554,7 @@ export default function StudentExamDetailModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2 bg-[#EFEAE0] hover:bg-[#E2DBCD] text-[#16243D] rounded-xl text-xs font-bold transition-colors cursor-pointer"
+              className="px-5 py-2 bg-slate-200/80 hover:bg-slate-300/80 text-slate-800 rounded-xl text-xs font-bold transition-colors cursor-pointer"
             >
               Đóng
             </button>

@@ -595,24 +595,24 @@ export default function EventExamConfigModal({
   const configuredPct = Math.round((configuredCount / 40) * 100);
 
   return (
-    <div className="editorial-scope fixed inset-0 z-50 bg-[#16243D]/60 backdrop-blur-xs flex items-center justify-center p-3 md:p-6 animate-fadeIn">
-      <div className="bg-[#FCFBF8] w-full max-w-6xl max-h-[94vh] rounded-3xl border border-[#DED6C6] shadow-2xl flex flex-col overflow-hidden animate-scaleUp">
+    <div className="studio-scope fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-3 md:p-6 animate-fadeIn">
+      <div className="bg-white w-full max-w-6xl max-h-[94vh] rounded-3xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden animate-scaleUp">
         {/* Modal Header */}
-        <div className="px-5 py-4 md:px-7 bg-[#FAF8F4] border-b border-[#EAE4D9] flex items-center justify-between gap-4 shrink-0 flex-wrap">
+        <div className="px-5 py-4 md:px-7 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between gap-4 shrink-0 flex-wrap">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-xl bg-[#16243D] text-[#E3B86A] flex items-center justify-center shrink-0">
+            <span className="w-10 h-10 rounded-xl bg-blue-600 bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
               <SlidersIcon className="w-5 h-5" />
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="font-editorial text-lg font-bold text-[#16243D] leading-tight">
+                <h3 className="text-lg font-extrabold text-slate-900 leading-tight">
                   Cấu Hình Đề Thi Thử
                 </h3>
-                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#ECF2FA] text-[#1E4D8C] border border-[#C3D4EC] truncate max-w-[260px]">
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 truncate max-w-[260px]">
                   {event.title}
                 </span>
               </div>
-              <p className="text-[11px] text-[#646B78] font-medium mt-0.5">
+              <p className="text-[11px] text-slate-500 font-medium mt-0.5">
                 Thiết lập Passages/Parts, link PDF & Audio và bảng 40 câu hỏi chi tiết
               </p>
             </div>
@@ -620,23 +620,23 @@ export default function EventExamConfigModal({
 
           <div className="flex items-center gap-3 shrink-0">
             {/* Live progress pill */}
-            <div className="hidden sm:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white border border-[#E5DFD3]">
+            <div className="hidden sm:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 shadow-2xs">
               <div className="space-y-0.5">
-                <div className="text-[10px] font-bold text-[#5C6470] font-tabular">
-                  {activeTab}: <strong className="text-[#16243D]">{configuredCount}/40</strong> đáp án
+                <div className="text-[10px] font-bold text-slate-600 font-tabular">
+                  {activeTab}: <strong className="text-slate-900">{configuredCount}/40</strong> đáp án
                 </div>
-                <div className="w-24 h-1.5 rounded-full bg-[#EFEAE0] overflow-hidden">
+                <div className="w-24 h-1.5 rounded-full bg-slate-200/80 overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${
-                      configuredCount === 40 ? 'bg-[#146C53]' : 'bg-[#B46212]'
+                      configuredCount === 40 ? 'bg-emerald-500' : 'bg-blue-600'
                     }`}
                     style={{ width: `${configuredPct}%` }}
                   />
                 </div>
               </div>
               <span
-                className={`font-tabular text-[11px] font-bold ${
-                  configuredCount === 40 ? 'text-[#146C53]' : 'text-[#9A530E]'
+                className={`font-tabular text-[11px] font-extrabold ${
+                  configuredCount === 40 ? 'text-emerald-600' : 'text-blue-600'
                 }`}
               >
                 {configuredPct}%
@@ -646,7 +646,7 @@ export default function EventExamConfigModal({
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-[#EFEAE0] hover:bg-[#E2DBCD] text-[#5C6470] hover:text-[#16243D] flex items-center justify-center transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full bg-slate-200/80 hover:bg-slate-300/80 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer"
               aria-label="Đóng"
             >
               <CloseIcon className="w-4 h-4" />
@@ -655,17 +655,17 @@ export default function EventExamConfigModal({
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 custom-scrollbar">
+        <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 custom-scrollbar bg-slate-50/40">
           {loading ? (
-            <div className="py-20 text-center text-xs text-[#646B78] font-semibold inline-flex items-center justify-center gap-2 w-full">
-              <span className="w-4 h-4 rounded-full border-2 border-[#16243D] border-t-transparent animate-spin" />
+            <div className="py-20 text-center text-xs text-slate-500 font-semibold inline-flex items-center justify-center gap-2 w-full">
+              <span className="w-4 h-4 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
               Đang tải cấu hình đề thi...
             </div>
           ) : (
             <>
               {/* PHẦN 1: THIẾT LẬP CHUNG */}
-              <div className="editorial-paper p-4 md:p-5 rounded-2xl border space-y-4">
-                <span className="text-[11px] font-bold text-[#16243D] uppercase tracking-[0.12em] block">
+              <div className="bg-slate-50/80 p-4 md:p-5 rounded-2xl border border-slate-200/80 space-y-4">
+                <span className="text-[11px] font-extrabold text-slate-900 uppercase tracking-wider block">
                   1. Thông tin cấu hình phòng thi
                 </span>
 
@@ -740,8 +740,8 @@ export default function EventExamConfigModal({
               </div>
 
               {/* PHẦN 2: TÀI LIỆU ĐỀ THI & 3 PASSAGES */}
-              <div className="editorial-paper p-4 md:p-5 rounded-2xl border space-y-4">
-                <span className="text-[11px] font-bold text-[#16243D] uppercase tracking-[0.12em] block">
+              <div className="bg-slate-50/80 p-4 md:p-5 rounded-2xl border border-slate-200/80 space-y-4">
+                <span className="text-[11px] font-extrabold text-slate-900 uppercase tracking-wider block">
                   2. Tài liệu đề thi, Audio & Soạn Passages / Parts
                 </span>
 
@@ -809,7 +809,7 @@ export default function EventExamConfigModal({
                     </span>
 
                     {/* Tab chọn Passage / Part để soạn */}
-                    <div className="flex items-center gap-1 bg-[#F3EFE7] border border-[#E5DFD3] p-1 rounded-xl flex-wrap">
+                    <div className="flex items-center gap-1 bg-slate-100 border border-slate-200/70 p-1 rounded-xl flex-wrap">
                       {(skillType === 'LISTENING' ? [1, 2, 3, 4] : [1, 2, 3]).map((num) => (
                         <button
                           key={num}
@@ -817,8 +817,8 @@ export default function EventExamConfigModal({
                           onClick={() => setEditingPassageTab(num)}
                           className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                             editingPassageTab === num
-                              ? 'bg-[#16243D] text-[#FAF8F4] shadow-2xs'
-                              : 'text-[#5C6470] hover:text-[#16243D]'
+                              ? 'bg-blue-600 text-white shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >
                           {skillType === 'LISTENING' ? `Part ${num}` : `Passage ${num}`}{' '}
@@ -936,20 +936,20 @@ export default function EventExamConfigModal({
               </div>
 
               {/* PHẦN 3: BẢNG KHAI BÁO 40 CÂU HỎI VÀ DẠNG CÂU HỎI */}
-              <div className="editorial-paper p-4 md:p-5 rounded-2xl border space-y-4">
+              <div className="bg-slate-50/80 p-4 md:p-5 rounded-2xl border border-slate-200/80 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <span className="text-[11px] font-bold text-[#16243D] uppercase tracking-[0.12em] block">
+                    <span className="text-[11px] font-extrabold text-slate-900 uppercase tracking-wider block">
                       3. Khai báo 40 Câu Hỏi & Dạng Bài Thi
                     </span>
-                    <p className="text-[11px] text-[#646B78] font-medium mt-0.5">
+                    <p className="text-[11px] text-slate-500 font-medium mt-0.5">
                       Hỗ trợ Multiple Choice, Chọn nhiều không phân biệt thứ tự, Điền từ, TFNG/YNNG và chèn ảnh Map theo câu
                     </p>
                   </div>
 
                   <div className="flex items-center gap-2 flex-wrap">
                     {skillType === 'BOTH' && (
-                      <div className="flex items-center gap-1 bg-[#F3EFE7] p-1 rounded-xl border border-[#E5DFD3]">
+                      <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/70">
                         <button
                           type="button"
                           onClick={() => {
@@ -957,7 +957,7 @@ export default function EventExamConfigModal({
                             if (questionFilter === 'P4') setQuestionFilter('ALL');
                           }}
                           className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
-                            activeTab === 'READING' ? 'bg-[#1E4D8C] text-white' : 'text-[#5C6470] hover:text-[#16243D]'
+                            activeTab === 'READING' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >
                           <BookOpenIcon className="w-3.5 h-3.5" />
@@ -967,7 +967,7 @@ export default function EventExamConfigModal({
                           type="button"
                           onClick={() => setActiveTab('LISTENING')}
                           className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
-                            activeTab === 'LISTENING' ? 'bg-[#146C53] text-white' : 'text-[#5C6470] hover:text-[#16243D]'
+                            activeTab === 'LISTENING' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >
                           <HeadphonesIcon className="w-3.5 h-3.5" />
@@ -979,7 +979,7 @@ export default function EventExamConfigModal({
                     <button
                       type="button"
                       onClick={handleToggleMockSync}
-                      className="px-3 py-1.5 bg-white hover:bg-[#ECF2FA] text-[#1E4D8C] border border-[#C3D4EC] rounded-xl text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                      className="px-3 py-1.5 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
                     >
                       <DownloadIcon className="w-3.5 h-3.5" />
                       <span>Lấy từ Mock Test</span>
@@ -988,7 +988,7 @@ export default function EventExamConfigModal({
                     <button
                       type="button"
                       onClick={() => setBulkInputOpen(!bulkInputOpen)}
-                      className="px-3 py-1.5 bg-[#FCF2E6] hover:bg-[#F7E5CD] text-[#9A530E] border border-[#ECCBA2] rounded-xl text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                      className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
                     >
                       <BoltIcon className="w-3.5 h-3.5" />
                       <span>Dán nhanh đáp án</span>
@@ -997,8 +997,8 @@ export default function EventExamConfigModal({
                 </div>
 
                 {/* Sub-tabs phân nhóm 40 câu hỏi theo Part (Listening) hoặc Passage (Reading) để soạn dễ dàng */}
-                <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-[#E5DFD3] w-fit flex-wrap">
-                  <span className="text-[11px] font-semibold text-[#7A818E] px-2">Xem câu:</span>
+                <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 w-fit flex-wrap">
+                  <span className="text-[11px] font-semibold text-slate-400 px-2">Xem câu:</span>
                   {(activeTab === 'LISTENING'
                     ? [
                         { key: 'ALL', label: 'Tất cả 40 câu' },
@@ -1020,8 +1020,8 @@ export default function EventExamConfigModal({
                       onClick={() => setQuestionFilter(tab.key as any)}
                       className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                         questionFilter === tab.key
-                          ? 'bg-[#16243D] text-[#FAF8F4]'
-                          : 'text-[#5C6470] hover:bg-[#FAF8F4]'
+                          ? 'bg-blue-600 text-white shadow-xs'
+                          : 'text-slate-600 hover:bg-slate-50'
                       }`}
                     >
                       {tab.label}
@@ -1485,15 +1485,15 @@ export default function EventExamConfigModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-5 py-4 md:px-7 bg-[#FAF8F4] border-t border-[#EAE4D9] flex items-center justify-between gap-3 shrink-0 flex-wrap">
-          <div className="text-[11px] text-[#646B78] font-tabular">
-            Tiến độ {activeTab}: <strong className="text-[#16243D]">{configuredCount}/40</strong> câu đã có đáp án
+        <div className="px-5 py-4 md:px-7 bg-slate-50/80 border-t border-slate-200/80 flex items-center justify-between gap-3 shrink-0 flex-wrap">
+          <div className="text-[11px] text-slate-500 font-tabular">
+            Tiến độ {activeTab}: <strong className="text-slate-900">{configuredCount}/40</strong> câu đã có đáp án
           </div>
           <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2.5 text-xs font-semibold text-[#5C6470] bg-white hover:bg-[#F3EFE7] border border-[#DED6C6] rounded-xl transition-colors cursor-pointer"
+              className="px-5 py-2.5 text-xs font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl transition-colors cursor-pointer"
             >
               Hủy
             </button>
@@ -1501,7 +1501,7 @@ export default function EventExamConfigModal({
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="px-6 py-2.5 bg-[#16243D] hover:bg-[#1E3254] text-[#FAF8F4] rounded-xl text-xs font-bold shadow-[0_6px_16px_-6px_rgba(22,36,61,0.45)] transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
+              className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm shadow-blue-600/20 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
             >
               {saving ? 'Đang lưu...' : 'Lưu Cấu Hình & Đề Thi'}
             </button>

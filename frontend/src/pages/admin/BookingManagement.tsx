@@ -882,63 +882,67 @@ export default function BookingManagement() {
       )}
 
       {/* Header Điều Khiển Admin */}
-      <div className="editorial-scope flex flex-col xl:flex-row xl:items-center justify-between gap-4 editorial-paper p-5 rounded-3xl border shadow-[0_1px_2px_rgba(22,36,61,0.03)]">
+      <div className="studio-scope flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
         <div className="space-y-0.5">
-          <h3 className="font-editorial text-xl font-bold text-[#16243D] flex items-center gap-2.5 tracking-tight">
-            <span className="w-9 h-9 rounded-xl bg-[#16243D] text-[#FAF8F4] flex items-center justify-center shrink-0">
+          <h3 className="text-xl font-extrabold text-slate-900 flex items-center gap-2.5 tracking-tight">
+            <span className="w-9 h-9 rounded-xl bg-blue-600 bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
               <CalendarIcon className="w-4 h-4" />
             </span>
             <span>Quản Lý Đặt Lịch & Thi Thử IELTS</span>
           </h3>
-          <p className="text-xs font-medium text-[#646B78] pl-11.5">
-            Duyệt ca hỗ trợ 30p, gán trợ giảng, điều hành đợt thi thử và sổ điểm thí sinh
+          <p className="text-xs font-medium text-slate-500 pl-11.5">
+            Duyệt ca hỗ trợ 30p, gán trợ giảng, điều hành đợt thi thử và bảng điểm thí sinh
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
-          <div className="flex bg-[#F3EFE7] border border-[#E5DFD3] p-1 rounded-xl overflow-x-auto max-w-full">
+          <div className="flex bg-slate-100/90 border border-slate-200/70 p-1 rounded-xl overflow-x-auto max-w-full">
             <button
+              type="button"
               onClick={() => setActiveSection('support')}
               className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
                 activeSection === 'support'
-                  ? 'bg-white text-[#16243D] shadow-[0_1px_3px_rgba(22,36,61,0.1)] border border-[#E5DFD3]'
-                  : 'text-[#5C6470] hover:text-[#16243D] border border-transparent'
+                  ? 'bg-white text-blue-600 shadow-xs border border-slate-200/70'
+                  : 'text-slate-600 hover:text-blue-600 border border-transparent'
               }`}
             >
               <ChatIcon className="w-3.5 h-3.5" />
               <span>Ca Hỗ Trợ 1-1</span>
-              <span className="font-tabular text-[10px] text-[#8A909B]">({adminBookings.length})</span>
+              <span className="font-tabular text-[10px] text-slate-400">({adminBookings.length})</span>
             </button>
             <button
+              type="button"
               onClick={() => setActiveSection('ta_schedule')}
               className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
                 activeSection === 'ta_schedule'
-                  ? 'bg-white text-[#146C53] shadow-[0_1px_3px_rgba(22,36,61,0.1)] border border-[#E5DFD3]'
-                  : 'text-[#5C6470] hover:text-[#146C53] border border-transparent'
+                  ? 'bg-white text-emerald-600 shadow-xs border border-slate-200/70'
+                  : 'text-slate-600 hover:text-emerald-600 border border-transparent'
               }`}
             >
               <CalendarIcon className="w-3.5 h-3.5" />
               <span>Lịch Rảnh TA</span>
             </button>
             <button
+              type="button"
               onClick={() => setActiveSection('events')}
               className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
                 activeSection === 'events'
-                  ? 'bg-[#16243D] text-[#FAF8F4] shadow-[0_4px_10px_-4px_rgba(22,36,61,0.5)] border border-[#16243D]'
-                  : 'text-[#5C6470] hover:text-[#16243D] border border-transparent'
+                  ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25 border border-blue-600'
+                  : 'text-slate-600 hover:text-slate-900 border border-transparent'
               }`}
             >
               <TrophyIcon className="w-3.5 h-3.5" />
               <span>Kỳ Thi Thử</span>
               <span
                 className={`font-tabular text-[10px] ${
-                  activeSection === 'events' ? 'text-[#E3B86A]' : 'text-[#8A909B]'
+                  activeSection === 'events' ? 'text-blue-100' : 'text-slate-400'
                 }`}
               >
                 ({adminEvents.length})
               </span>
             </button>
             <button
+              type="button"
               onClick={() => {
                 setActiveSection('online_exam');
                 if (!selectedExamEventId && adminEvents.length > 0) {
@@ -948,8 +952,8 @@ export default function BookingManagement() {
               }}
               className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
                 activeSection === 'online_exam'
-                  ? 'bg-[#16243D] text-[#FAF8F4] shadow-[0_4px_10px_-4px_rgba(22,36,61,0.5)] border border-[#16243D]'
-                  : 'text-[#5C6470] hover:text-[#16243D] border border-transparent'
+                  ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25 border border-blue-600'
+                  : 'text-slate-600 hover:text-slate-900 border border-transparent'
               }`}
             >
               <BarChartIcon className="w-3.5 h-3.5" />
@@ -960,11 +964,12 @@ export default function BookingManagement() {
           {activeSection === 'ta_schedule' && (
             <div className="flex items-center gap-2">
               <button
+                type="button"
                 onClick={() => {
                   setSlotDate(selectedWeekStart);
                   setShowAddSlotModal(true);
                 }}
-                className="px-3.5 py-2 bg-[#146C53] hover:bg-[#115945] text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer inline-flex items-center gap-1.5"
+                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer inline-flex items-center gap-1.5"
               >
                 <PlusIcon className="w-3.5 h-3.5" />
                 <span>Mở Ca Rảnh</span>
@@ -1896,23 +1901,23 @@ export default function BookingManagement() {
         </div>
       )}
 
-      {/* MODAL 2: TẠO SỰ KIỆN THI MỚI (ACADEMIC EDITORIAL) */}
+      {/* MODAL 2: TẠO SỰ KIỆN THI MỚI (MODERN IELTS STUDIO) */}
       {showCreateEventModal && (
-        <div className="editorial-scope fixed inset-0 z-50 bg-[#16243D]/55 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="studio-scope fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleCreateEvent}
-            className="bg-white w-full max-w-xl rounded-3xl shadow-2xl border border-[#E5DFD3] flex flex-col max-h-[92vh] overflow-hidden animate-scaleUp"
+            className="bg-white w-full max-w-xl rounded-3xl shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden animate-scaleUp"
           >
-            <div className="px-6 py-4 bg-[#FAF8F4] border-b border-[#EAE4D9] flex items-center justify-between shrink-0">
+            <div className="px-6 py-4 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-[#16243D] text-[#FAF8F4] flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-xl bg-blue-600 bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
                   <PlusIcon className="w-4 h-4" />
                 </span>
                 <div>
-                  <h3 className="font-editorial text-lg font-bold text-[#16243D] leading-tight">
+                  <h3 className="text-lg font-extrabold text-slate-900 leading-tight">
                     Tạo Kỳ Thi Thử Mới
                   </h3>
-                  <p className="text-[11px] text-[#646B78]">
+                  <p className="text-[11px] text-slate-500">
                     Thiết lập thông tin chung, hình thức thi và khung giờ các ca
                   </p>
                 </div>
@@ -1920,7 +1925,7 @@ export default function BookingManagement() {
               <button
                 type="button"
                 onClick={() => setShowCreateEventModal(false)}
-                className="w-8 h-8 rounded-full bg-[#EFEAE0] hover:bg-[#E2DBCD] text-[#5C6470] hover:text-[#16243D] flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full bg-slate-200/80 hover:bg-slate-300/80 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer"
                 aria-label="Đóng"
               >
                 <CloseIcon className="w-4 h-4" />
@@ -1929,88 +1934,88 @@ export default function BookingManagement() {
 
             <div className="p-6 space-y-4 text-xs overflow-y-auto custom-scrollbar flex-1">
               <div>
-                <label className="font-bold text-[#16243D] block mb-1.5">Tên kỳ thi *</label>
+                <label className="font-bold text-slate-800 block mb-1.5">Tên kỳ thi *</label>
                 <input
                   type="text"
                   required
                   value={newEventTitle}
                   onChange={(e) => setNewEventTitle(e.target.value)}
                   placeholder="Ví dụ: IELTS Mock Test Tháng 10"
-                  className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 font-semibold text-[#16243D] outline-none transition-colors"
+                  className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 rounded-xl p-2.5 font-semibold text-slate-900 outline-none transition-all"
                 />
               </div>
 
               <div>
-                <label className="font-bold text-[#16243D] block mb-1.5">Mô tả kỳ thi</label>
+                <label className="font-bold text-slate-800 block mb-1.5">Mô tả kỳ thi</label>
                 <textarea
                   value={newEventDesc}
                   onChange={(e) => setNewEventDesc(e.target.value)}
                   rows={2}
                   placeholder="Ghi chú ngắn cho thí sinh trước khi đăng ký..."
-                  className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 text-[#16243D] outline-none transition-colors"
+                  className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 rounded-xl p-2.5 text-slate-900 outline-none transition-all"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="font-bold text-[#16243D] block mb-1.5">Ngày thi *</label>
+                  <label className="font-bold text-slate-800 block mb-1.5">Ngày thi *</label>
                   <input
                     type="date"
                     required
                     value={newEventDate}
                     onChange={(e) => setNewEventDate(e.target.value)}
-                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 font-tabular font-semibold text-[#16243D] outline-none"
+                    className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 rounded-xl p-2.5 font-tabular font-semibold text-slate-900 outline-none transition-all"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-[#16243D] block mb-1.5">Địa điểm *</label>
+                  <label className="font-bold text-slate-800 block mb-1.5">Địa điểm *</label>
                   <input
                     type="text"
                     required
                     value={newEventLocation}
                     onChange={(e) => setNewEventLocation(e.target.value)}
                     placeholder="Phòng Lab 2 hoặc Online"
-                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 font-semibold text-[#16243D] outline-none"
+                    className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 rounded-xl p-2.5 font-semibold text-slate-900 outline-none transition-all"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="font-bold text-[#16243D] block mb-1.5">Hạn chót đăng ký</label>
+                <label className="font-bold text-slate-800 block mb-1.5">Hạn chót đăng ký</label>
                 <input
                   type="datetime-local"
                   value={newEventDeadline}
                   onChange={(e) => setNewEventDeadline(e.target.value)}
-                  className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 font-tabular font-semibold text-[#16243D] outline-none"
+                  className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 rounded-xl p-2.5 font-tabular font-semibold text-slate-900 outline-none transition-all"
                 />
               </div>
 
               <label
                 htmlFor="newEventIsPublished"
-                className="flex items-center gap-3 p-3.5 bg-[#E9F4F0]/60 rounded-2xl border border-[#CBE2DA] cursor-pointer"
+                className="flex items-center gap-3 p-3.5 bg-emerald-50/70 rounded-2xl border border-emerald-200 cursor-pointer"
               >
                 <input
                   type="checkbox"
                   id="newEventIsPublished"
                   checked={newEventIsPublished}
                   onChange={(e) => setNewEventIsPublished(e.target.checked)}
-                  className="w-4 h-4 accent-[#146C53] rounded cursor-pointer"
+                  className="w-4 h-4 accent-emerald-600 rounded cursor-pointer"
                 />
-                <span className="text-xs font-semibold text-[#16243D]">
+                <span className="text-xs font-semibold text-slate-900">
                   Công khai kỳ thi ngay lập tức{' '}
-                  <span className="text-[#5C6470] font-normal">(Bỏ chọn để lưu dạng Bản nháp)</span>
+                  <span className="text-slate-500 font-normal">(Bỏ chọn để lưu dạng Bản nháp)</span>
                 </span>
               </label>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 bg-[#FAF8F4] rounded-2xl border border-[#E5DFD3]">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-200/80">
                 <div>
-                  <label className="font-bold text-[#5C6470] text-[11px] uppercase tracking-wider block mb-1">
+                  <label className="font-bold text-slate-500 text-[11px] uppercase tracking-wider block mb-1">
                     Hình thức
                   </label>
                   <select
                     value={newEventExamFormat}
                     onChange={(e) => setNewEventExamFormat(e.target.value as any)}
-                    className="w-full border border-[#DED6C6] rounded-xl p-2 bg-white font-bold text-[#16243D] outline-none focus:border-[#16243D]"
+                    className="w-full border border-slate-200 rounded-xl p-2 bg-white font-bold text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
                   >
                     <option value="ONLINE">Online</option>
                     <option value="OFFLINE">Offline</option>
@@ -2019,13 +2024,13 @@ export default function BookingManagement() {
                 {newEventExamFormat === 'ONLINE' && (
                   <>
                     <div>
-                      <label className="font-bold text-[#5C6470] text-[11px] uppercase tracking-wider block mb-1">
+                      <label className="font-bold text-slate-500 text-[11px] uppercase tracking-wider block mb-1">
                         Kỹ năng
                       </label>
                       <select
                         value={newEventSkillType}
                         onChange={(e) => setNewEventSkillType(e.target.value as any)}
-                        className="w-full border border-[#DED6C6] rounded-xl p-2 bg-white font-bold text-[#1E4D8C] outline-none focus:border-[#16243D]"
+                        className="w-full border border-slate-200 rounded-xl p-2 bg-white font-bold text-blue-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
                       >
                         <option value="READING">Reading</option>
                         <option value="LISTENING">Listening</option>
@@ -2033,7 +2038,7 @@ export default function BookingManagement() {
                       </select>
                     </div>
                     <div>
-                      <label className="font-bold text-[#5C6470] text-[11px] uppercase tracking-wider block mb-1">
+                      <label className="font-bold text-slate-500 text-[11px] uppercase tracking-wider block mb-1">
                         Thời lượng (phút)
                       </label>
                       <input
@@ -2042,28 +2047,28 @@ export default function BookingManagement() {
                         max={180}
                         value={newEventDuration}
                         onChange={(e) => setNewEventDuration(Number(e.target.value))}
-                        className="w-full border border-[#DED6C6] rounded-xl p-2 bg-white font-tabular font-bold text-[#16243D] outline-none focus:border-[#16243D]"
+                        className="w-full border border-slate-200 rounded-xl p-2 bg-white font-tabular font-bold text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
                       />
                     </div>
                   </>
                 )}
               </div>
 
-              <div className="pt-3 border-t border-[#EAE4D9] space-y-2.5">
+              <div className="pt-3 border-t border-slate-200/80 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <p className="font-bold text-[#16243D] inline-flex items-center gap-1.5">
-                      <ClockIcon className="w-3.5 h-3.5 text-[#B46212]" />
+                    <p className="font-bold text-slate-900 inline-flex items-center gap-1.5">
+                      <ClockIcon className="w-3.5 h-3.5 text-amber-500" />
                       <span>Khung giờ các ca thi (Shifts)</span>
                     </p>
-                    <p className="text-[11px] text-[#646B78] font-medium mt-0.5">
+                    <p className="text-[11px] text-slate-500 font-medium mt-0.5">
                       Học viên được mở đề trong suốt khung giờ ca thi. Các ca cùng kỳ thi tính chung 1 BXH.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setShiftsInput([...shiftsInput, { shiftName: `Ca ${shiftsInput.length + 1}`, startTime: '18:00', endTime: '20:00', maxCapacity: 20 }])}
-                    className="text-[11px] font-bold text-[#16243D] hover:bg-[#EFEAE0] bg-[#FAF8F4] px-3 py-1.5 rounded-lg border border-[#DED6C6] cursor-pointer shrink-0 inline-flex items-center gap-1"
+                    className="text-[11px] font-bold text-blue-700 hover:bg-blue-50 bg-white px-3 py-1.5 rounded-lg border border-blue-200 cursor-pointer shrink-0 inline-flex items-center gap-1"
                   >
                     <PlusIcon className="w-3 h-3" />
                     <span>Thêm ca</span>
@@ -2072,7 +2077,7 @@ export default function BookingManagement() {
 
                 <div className="space-y-2">
                   {shiftsInput.map((sh, idx) => (
-                    <div key={idx} className="bg-[#FAF8F4] p-3 rounded-2xl border border-[#E5DFD3] space-y-1.5">
+                    <div key={idx} className="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 space-y-1.5">
                       <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                         <input
                           type="text"
@@ -2084,10 +2089,10 @@ export default function BookingManagement() {
                             setShiftsInput(updated);
                           }}
                           placeholder="Tên ca"
-                          className="w-24 border border-[#DED6C6] rounded-lg p-1.5 text-xs font-bold bg-white text-[#16243D] outline-none focus:border-[#16243D]"
+                          className="w-24 border border-slate-200 rounded-lg p-1.5 text-xs font-bold bg-white text-slate-900 outline-none focus:border-blue-500"
                         />
-                        <div className="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-lg border border-[#DED6C6] flex-1">
-                          <span className="text-[10px] text-[#7A818E] font-bold">Từ</span>
+                        <div className="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 flex-1">
+                          <span className="text-[10px] text-slate-400 font-bold">Từ</span>
                           <input
                             type="time"
                             required
@@ -2097,10 +2102,10 @@ export default function BookingManagement() {
                               updated[idx].startTime = e.target.value;
                               setShiftsInput(updated);
                             }}
-                            className="border-none p-0 text-xs font-tabular font-bold outline-none w-20 text-center text-[#16243D]"
+                            className="border-none p-0 text-xs font-tabular font-bold outline-none w-20 text-center text-slate-900"
                           />
-                          <span className="text-[#9AA0AC]">→</span>
-                          <span className="text-[10px] text-[#7A818E] font-bold">Đến</span>
+                          <span className="text-slate-300">→</span>
+                          <span className="text-[10px] text-slate-400 font-bold">Đến</span>
                           <input
                             type="time"
                             required
@@ -2110,11 +2115,11 @@ export default function BookingManagement() {
                               updated[idx].endTime = e.target.value;
                               setShiftsInput(updated);
                             }}
-                            className="border-none p-0 text-xs font-tabular font-bold outline-none w-20 text-center text-[#16243D]"
+                            className="border-none p-0 text-xs font-tabular font-bold outline-none w-20 text-center text-slate-900"
                           />
                         </div>
                         <div className="flex items-center gap-1">
-                          <span className="text-[10px] text-[#7A818E] font-bold">Max:</span>
+                          <span className="text-[10px] text-slate-400 font-bold">Max:</span>
                           <input
                             type="number"
                             required
@@ -2126,28 +2131,28 @@ export default function BookingManagement() {
                               setShiftsInput(updated);
                             }}
                             placeholder="Sĩ số"
-                            className="w-14 border border-[#DED6C6] rounded-lg p-1.5 text-xs font-tabular font-bold bg-white text-center text-[#16243D]"
+                            className="w-14 border border-slate-200 rounded-lg p-1.5 text-xs font-tabular font-bold bg-white text-center text-slate-900 focus:border-blue-500 outline-none"
                           />
                         </div>
                         {shiftsInput.length > 1 && (
                           <button
                             type="button"
                             onClick={() => setShiftsInput(shiftsInput.filter((_, i) => i !== idx))}
-                            className="text-[#8A909B] hover:text-[#A62C3B] p-1 cursor-pointer"
+                            className="text-slate-400 hover:text-rose-600 p-1 cursor-pointer"
                             title="Xóa ca này"
                           >
                             <CloseIcon className="w-3.5 h-3.5" />
                           </button>
                         )}
                       </div>
-                      <div className="flex items-center justify-between px-1 text-[11px] text-[#646B78]">
+                      <div className="flex items-center justify-between px-1 text-[11px] text-slate-500">
                         <span>
-                          Khung giờ: <strong className="text-[#16243D]">{getTimeDescription(sh.startTime)}</strong> đến{' '}
-                          <strong className="text-[#16243D]">{getTimeDescription(sh.endTime)}</strong>
+                          Khung giờ: <strong className="text-slate-800">{getTimeDescription(sh.startTime)}</strong> đến{' '}
+                          <strong className="text-slate-800">{getTimeDescription(sh.endTime)}</strong>
                         </span>
                       </div>
                       {isEarlyMorning(sh.startTime) && (
-                        <div className="flex items-center justify-between text-[11px] bg-[#FCF2E6] text-[#8A4B11] border border-[#ECCBA2] px-2.5 py-1.5 rounded-xl gap-2">
+                        <div className="flex items-center justify-between text-[11px] bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1.5 rounded-xl gap-2">
                           <span className="inline-flex items-center gap-1.5">
                             <AlertTriangleIcon className="w-3.5 h-3.5 shrink-0" />
                             <span>
@@ -2162,7 +2167,7 @@ export default function BookingManagement() {
                               updated[idx].endTime = convertToPm(updated[idx].endTime);
                               setShiftsInput(updated);
                             }}
-                            className="font-bold text-[#16243D] bg-white px-2.5 py-0.5 rounded-lg border border-[#E5DFD3] hover:bg-[#FAF8F4] cursor-pointer shrink-0"
+                            className="font-bold text-amber-900 bg-white px-2.5 py-0.5 rounded-lg border border-amber-200 hover:bg-amber-100/60 cursor-pointer shrink-0"
                           >
                             Sang {convertToPm(sh.startTime)} →
                           </button>
@@ -2173,7 +2178,7 @@ export default function BookingManagement() {
                 </div>
 
                 {isDeadlineBeforeLatestShift(newEventDate, newEventDeadline, shiftsInput) && (
-                  <div className="p-3 bg-[#FCF2E6] border border-[#ECCBA2] rounded-xl text-[11px] text-[#8A4B11] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <span className="inline-flex items-start gap-1.5">
                       <AlertTriangleIcon className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                       <span>
@@ -2184,7 +2189,7 @@ export default function BookingManagement() {
                     <button
                       type="button"
                       onClick={() => setNewEventDeadline(`${newEventDate}T${getLatestShiftEndTime(shiftsInput)}`)}
-                      className="shrink-0 px-2.5 py-1.5 bg-[#B46212] hover:bg-[#9A530E] text-white font-bold rounded-lg cursor-pointer"
+                      className="shrink-0 px-2.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg cursor-pointer"
                     >
                       Cập nhật → {getLatestShiftEndTime(shiftsInput)}
                     </button>
@@ -2193,17 +2198,17 @@ export default function BookingManagement() {
               </div>
             </div>
 
-            <div className="px-6 py-4 bg-[#FAF8F4] border-t border-[#EAE4D9] flex items-center justify-end gap-2.5 shrink-0">
+            <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-200/80 flex items-center justify-end gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowCreateEventModal(false)}
-                className="px-5 py-2.5 rounded-xl border border-[#DED6C6] bg-white hover:bg-[#F3EFE7] text-xs font-semibold text-[#5C6470] cursor-pointer transition-colors"
+                className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-600 cursor-pointer transition-colors"
               >
                 Hủy
               </button>
               <button
                 type="submit"
-                className="px-6 py-2.5 rounded-xl bg-[#16243D] hover:bg-[#1E3254] text-[#FAF8F4] font-bold text-xs cursor-pointer shadow-[0_6px_16px_-6px_rgba(22,36,61,0.45)] transition-all"
+                className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer shadow-sm shadow-blue-600/20 transition-all"
               >
                 Tạo Kỳ Thi
               </button>
@@ -2212,29 +2217,29 @@ export default function BookingManagement() {
         </div>
       )}
 
-      {/* MODAL 2B: CHỈNH SỬA KỲ THI THỬ & CA THI (ACADEMIC EDITORIAL) */}
+      {/* MODAL 2B: CHỈNH SỬA KỲ THI THỬ & CA THI (MODERN IELTS STUDIO) */}
       {editingEvent && (
-        <div className="editorial-scope fixed inset-0 z-50 bg-[#16243D]/55 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="studio-scope fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveEditEvent}
-            className="bg-white w-full max-w-xl rounded-3xl shadow-2xl border border-[#E5DFD3] flex flex-col max-h-[92vh] overflow-hidden animate-scaleUp"
+            className="bg-white w-full max-w-xl rounded-3xl shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden animate-scaleUp"
           >
-            <div className="px-6 py-4 bg-[#FAF8F4] border-b border-[#EAE4D9] flex items-center justify-between shrink-0">
+            <div className="px-6 py-4 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-[#16243D] text-[#FAF8F4] flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-xl bg-blue-600 bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
                   <PencilIcon className="w-4 h-4" />
                 </span>
                 <div>
-                  <h3 className="font-editorial text-lg font-bold text-[#16243D] leading-tight">
+                  <h3 className="text-lg font-extrabold text-slate-900 leading-tight">
                     Chỉnh Sửa Kỳ Thi Thử
                   </h3>
-                  <p className="text-[11px] text-[#646B78] line-clamp-1">{editingEvent.title}</p>
+                  <p className="text-[11px] text-slate-500 line-clamp-1">{editingEvent.title}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingEvent(null)}
-                className="w-8 h-8 rounded-full bg-[#EFEAE0] hover:bg-[#E2DBCD] text-[#5C6470] hover:text-[#16243D] flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full bg-slate-200/80 hover:bg-slate-300/80 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer"
                 aria-label="Đóng"
               >
                 <CloseIcon className="w-4 h-4" />
@@ -2243,67 +2248,67 @@ export default function BookingManagement() {
 
             <div className="p-6 space-y-4 text-xs overflow-y-auto custom-scrollbar flex-1">
               <div>
-                <label className="font-bold text-[#16243D] block mb-1.5">Tên kỳ thi *</label>
+                <label className="font-bold text-slate-800 block mb-1.5">Tên kỳ thi *</label>
                 <input
                   type="text"
                   required
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
                   placeholder="Ví dụ: IELTS Mock Test Tháng 10"
-                  className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 font-semibold text-[#16243D] outline-none"
+                  className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 rounded-xl p-2.5 font-semibold text-slate-900 outline-none transition-all"
                 />
               </div>
 
               <div>
-                <label className="font-bold text-[#16243D] block mb-1.5">Mô tả kỳ thi</label>
+                <label className="font-bold text-slate-800 block mb-1.5">Mô tả kỳ thi</label>
                 <textarea
                   value={editDesc}
                   onChange={(e) => setEditDesc(e.target.value)}
                   rows={2}
-                  className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 text-[#16243D] outline-none"
+                  className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 rounded-xl p-2.5 text-slate-900 outline-none transition-all"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="font-bold text-[#16243D] block mb-1.5">Ngày thi *</label>
+                  <label className="font-bold text-slate-800 block mb-1.5">Ngày thi *</label>
                   <input
                     type="date"
                     required
                     value={editDate}
                     onChange={(e) => setEditDate(e.target.value)}
-                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 font-tabular font-semibold text-[#16243D] outline-none cursor-pointer"
+                    className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 rounded-xl p-2.5 font-tabular font-semibold text-slate-900 outline-none cursor-pointer transition-all"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-[#16243D] block mb-1.5">Địa điểm *</label>
+                  <label className="font-bold text-slate-800 block mb-1.5">Địa điểm *</label>
                   <input
                     type="text"
                     required
                     value={editLocation}
                     onChange={(e) => setEditLocation(e.target.value)}
                     placeholder="Phòng Lab 2"
-                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 font-semibold text-[#16243D] outline-none"
+                    className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 rounded-xl p-2.5 font-semibold text-slate-900 outline-none transition-all"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="font-bold text-[#16243D] block mb-1.5">Hạn chót đăng ký</label>
+                  <label className="font-bold text-slate-800 block mb-1.5">Hạn chót đăng ký</label>
                   <input
                     type="datetime-local"
                     value={editDeadline}
                     onChange={(e) => setEditDeadline(e.target.value)}
-                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 font-tabular font-semibold text-[#16243D] outline-none cursor-pointer"
+                    className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 rounded-xl p-2.5 font-tabular font-semibold text-slate-900 outline-none cursor-pointer transition-all"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-[#16243D] block mb-1.5">Trạng thái</label>
+                  <label className="font-bold text-slate-800 block mb-1.5">Trạng thái</label>
                   <select
                     value={editStatus}
                     onChange={(e) => setEditStatus(e.target.value as any)}
-                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 font-bold text-[#16243D] outline-none cursor-pointer"
+                    className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 rounded-xl p-2.5 font-bold text-slate-900 outline-none cursor-pointer transition-all"
                   >
                     <option value="OPEN">Đang mở đăng ký (OPEN)</option>
                     <option value="CLOSED">Khóa đăng ký (CLOSED)</option>
@@ -2314,30 +2319,30 @@ export default function BookingManagement() {
 
               <label
                 htmlFor="editIsPublished"
-                className="flex items-center gap-3 p-3.5 bg-[#E9F4F0]/60 rounded-2xl border border-[#CBE2DA] cursor-pointer"
+                className="flex items-center gap-3 p-3.5 bg-emerald-50/70 rounded-2xl border border-emerald-200 cursor-pointer"
               >
                 <input
                   type="checkbox"
                   id="editIsPublished"
                   checked={editIsPublished}
                   onChange={(e) => setEditIsPublished(e.target.checked)}
-                  className="w-4 h-4 accent-[#146C53] rounded cursor-pointer"
+                  className="w-4 h-4 accent-emerald-600 rounded cursor-pointer"
                 />
-                <span className="text-xs font-semibold text-[#16243D]">
+                <span className="text-xs font-semibold text-slate-900">
                   Công khai kỳ thi cho học viên thấy ngay{' '}
-                  <span className="text-[#5C6470] font-normal">(Bỏ chọn để tạm ẩn / lưu nháp)</span>
+                  <span className="text-slate-500 font-normal">(Bỏ chọn để tạm ẩn / lưu nháp)</span>
                 </span>
               </label>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 bg-[#FAF8F4] rounded-2xl border border-[#E5DFD3]">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-200/80">
                 <div>
-                  <label className="font-bold text-[#5C6470] text-[11px] uppercase tracking-wider block mb-1">
+                  <label className="font-bold text-slate-500 text-[11px] uppercase tracking-wider block mb-1">
                     Hình thức
                   </label>
                   <select
                     value={editExamFormat}
                     onChange={(e) => setEditExamFormat(e.target.value as any)}
-                    className="w-full border border-[#DED6C6] rounded-xl p-2 bg-white font-bold text-[#16243D] outline-none"
+                    className="w-full border border-slate-200 rounded-xl p-2 bg-white font-bold text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
                   >
                     <option value="ONLINE">Online</option>
                     <option value="OFFLINE">Offline</option>
@@ -2346,13 +2351,13 @@ export default function BookingManagement() {
                 {editExamFormat === 'ONLINE' && (
                   <>
                     <div>
-                      <label className="font-bold text-[#5C6470] text-[11px] uppercase tracking-wider block mb-1">
+                      <label className="font-bold text-slate-500 text-[11px] uppercase tracking-wider block mb-1">
                         Kỹ năng
                       </label>
                       <select
                         value={editSkillType}
                         onChange={(e) => setEditSkillType(e.target.value as any)}
-                        className="w-full border border-[#DED6C6] rounded-xl p-2 bg-white font-bold text-[#1E4D8C] outline-none"
+                        className="w-full border border-slate-200 rounded-xl p-2 bg-white font-bold text-blue-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
                       >
                         <option value="READING">Reading</option>
                         <option value="LISTENING">Listening</option>
@@ -2360,7 +2365,7 @@ export default function BookingManagement() {
                       </select>
                     </div>
                     <div>
-                      <label className="font-bold text-[#5C6470] text-[11px] uppercase tracking-wider block mb-1">
+                      <label className="font-bold text-slate-500 text-[11px] uppercase tracking-wider block mb-1">
                         Thời lượng (phút)
                       </label>
                       <input
@@ -2369,28 +2374,28 @@ export default function BookingManagement() {
                         max={180}
                         value={editDuration}
                         onChange={(e) => setEditDuration(Number(e.target.value))}
-                        className="w-full border border-[#DED6C6] rounded-xl p-2 bg-white font-tabular font-bold text-[#16243D] outline-none"
+                        className="w-full border border-slate-200 rounded-xl p-2 bg-white font-tabular font-bold text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
                       />
                     </div>
                   </>
                 )}
               </div>
 
-              <div className="pt-3 border-t border-[#EAE4D9] space-y-2.5">
+              <div className="pt-3 border-t border-slate-200/80 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <p className="font-bold text-[#16243D] inline-flex items-center gap-1.5">
-                      <ClockIcon className="w-3.5 h-3.5 text-[#B46212]" />
+                    <p className="font-bold text-slate-900 inline-flex items-center gap-1.5">
+                      <ClockIcon className="w-3.5 h-3.5 text-amber-500" />
                       <span>Khung giờ các ca thi (Shifts)</span>
                     </p>
-                    <p className="text-[11px] text-[#646B78] font-medium mt-0.5">
+                    <p className="text-[11px] text-slate-500 font-medium mt-0.5">
                       Học viên được mở đề trong suốt khung giờ ca thi. Các ca cùng kỳ thi tính chung 1 BXH.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={handleAddEditShift}
-                    className="text-[11px] font-bold text-[#16243D] hover:bg-[#EFEAE0] bg-[#FAF8F4] px-3 py-1.5 rounded-lg border border-[#DED6C6] cursor-pointer shrink-0 inline-flex items-center gap-1"
+                    className="text-[11px] font-bold text-blue-700 hover:bg-blue-50 bg-white px-3 py-1.5 rounded-lg border border-blue-200 cursor-pointer shrink-0 inline-flex items-center gap-1"
                   >
                     <PlusIcon className="w-3 h-3" />
                     <span>Thêm ca thi</span>
@@ -2399,7 +2404,7 @@ export default function BookingManagement() {
 
                 <div className="space-y-2">
                   {editShifts.map((sh, idx) => (
-                    <div key={idx} className="bg-[#FAF8F4] p-3 rounded-2xl border border-[#E5DFD3] space-y-1.5">
+                    <div key={idx} className="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 space-y-1.5">
                       <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                         <input
                           type="text"
@@ -2407,57 +2412,57 @@ export default function BookingManagement() {
                           value={sh.shiftName}
                           onChange={(e) => handleUpdateEditShiftField(idx, 'shiftName', e.target.value)}
                           placeholder="Tên ca"
-                          className="w-24 border border-[#DED6C6] rounded-lg p-1.5 text-xs font-bold bg-white text-[#16243D] outline-none"
+                          className="w-24 border border-slate-200 rounded-lg p-1.5 text-xs font-bold bg-white text-slate-900 outline-none focus:border-blue-500"
                         />
-                        <div className="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-lg border border-[#DED6C6] flex-1">
-                          <span className="text-[10px] text-[#7A818E] font-bold">Từ</span>
+                        <div className="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 flex-1">
+                          <span className="text-[10px] text-slate-400 font-bold">Từ</span>
                           <input
                             type="time"
                             required
                             value={sh.startTime}
                             onChange={(e) => handleUpdateEditShiftField(idx, 'startTime', e.target.value)}
-                            className="border-none p-0 text-xs font-tabular font-bold outline-none w-20 text-center text-[#16243D]"
+                            className="border-none p-0 text-xs font-tabular font-bold outline-none w-20 text-center text-slate-900"
                           />
-                          <span className="text-[#9AA0AC]">→</span>
-                          <span className="text-[10px] text-[#7A818E] font-bold">Đến</span>
+                          <span className="text-slate-300">→</span>
+                          <span className="text-[10px] text-slate-400 font-bold">Đến</span>
                           <input
                             type="time"
                             required
                             value={sh.endTime}
                             onChange={(e) => handleUpdateEditShiftField(idx, 'endTime', e.target.value)}
-                            className="border-none p-0 text-xs font-tabular font-bold outline-none w-20 text-center text-[#16243D]"
+                            className="border-none p-0 text-xs font-tabular font-bold outline-none w-20 text-center text-slate-900"
                           />
                         </div>
                         <div className="flex items-center gap-1">
-                          <span className="text-[10px] text-[#7A818E] font-bold">Max:</span>
+                          <span className="text-[10px] text-slate-400 font-bold">Max:</span>
                           <input
                             type="number"
                             required
                             min={1}
                             value={sh.maxCapacity}
                             onChange={(e) => handleUpdateEditShiftField(idx, 'maxCapacity', parseInt(e.target.value) || 1)}
-                            className="w-14 border border-[#DED6C6] rounded-lg p-1.5 text-xs font-tabular font-bold bg-white text-center text-[#16243D]"
+                            className="w-14 border border-slate-200 rounded-lg p-1.5 text-xs font-tabular font-bold bg-white text-center text-slate-900 focus:border-blue-500 outline-none"
                           />
                         </div>
                         {editShifts.length > 1 && (
                           <button
                             type="button"
                             onClick={() => handleRemoveEditShift(idx)}
-                            className="text-[#8A909B] hover:text-[#A62C3B] p-1 cursor-pointer"
+                            className="text-slate-400 hover:text-rose-600 p-1 cursor-pointer"
                             title="Xóa ca này"
                           >
                             <CloseIcon className="w-3.5 h-3.5" />
                           </button>
                         )}
                       </div>
-                      <div className="flex items-center justify-between px-1 text-[11px] text-[#646B78]">
+                      <div className="flex items-center justify-between px-1 text-[11px] text-slate-500">
                         <span>
-                          Khung giờ: <strong className="text-[#16243D]">{getTimeDescription(sh.startTime)}</strong> đến{' '}
-                          <strong className="text-[#16243D]">{getTimeDescription(sh.endTime)}</strong>
+                          Khung giờ: <strong className="text-slate-800">{getTimeDescription(sh.startTime)}</strong> đến{' '}
+                          <strong className="text-slate-800">{getTimeDescription(sh.endTime)}</strong>
                         </span>
                       </div>
                       {isEarlyMorning(sh.startTime) && (
-                        <div className="flex items-center justify-between text-[11px] bg-[#FCF2E6] text-[#8A4B11] border border-[#ECCBA2] px-2.5 py-1.5 rounded-xl gap-2">
+                        <div className="flex items-center justify-between text-[11px] bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1.5 rounded-xl gap-2">
                           <span className="inline-flex items-center gap-1.5">
                             <AlertTriangleIcon className="w-3.5 h-3.5 shrink-0" />
                             <span>
@@ -2470,7 +2475,7 @@ export default function BookingManagement() {
                               handleUpdateEditShiftField(idx, 'startTime', convertToPm(sh.startTime));
                               handleUpdateEditShiftField(idx, 'endTime', convertToPm(sh.endTime));
                             }}
-                            className="font-bold text-[#16243D] bg-white px-2.5 py-0.5 rounded-lg border border-[#E5DFD3] hover:bg-[#FAF8F4] cursor-pointer shrink-0"
+                            className="font-bold text-amber-900 bg-white px-2.5 py-0.5 rounded-lg border border-amber-200 hover:bg-amber-100/60 cursor-pointer shrink-0"
                           >
                             Sang {convertToPm(sh.startTime)} →
                           </button>
@@ -2481,7 +2486,7 @@ export default function BookingManagement() {
                 </div>
 
                 {isDeadlineBeforeLatestShift(editDate, editDeadline, editShifts) && (
-                  <div className="p-3 bg-[#FCF2E6] border border-[#ECCBA2] rounded-xl text-[11px] text-[#8A4B11] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <span className="inline-flex items-start gap-1.5">
                       <AlertTriangleIcon className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                       <span>
@@ -2492,7 +2497,7 @@ export default function BookingManagement() {
                     <button
                       type="button"
                       onClick={() => setEditDeadline(`${editDate}T${getLatestShiftEndTime(editShifts)}`)}
-                      className="shrink-0 px-2.5 py-1.5 bg-[#B46212] hover:bg-[#9A530E] text-white font-bold rounded-lg cursor-pointer"
+                      className="shrink-0 px-2.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg cursor-pointer"
                     >
                       Cập nhật → {getLatestShiftEndTime(editShifts)}
                     </button>
@@ -2501,18 +2506,18 @@ export default function BookingManagement() {
               </div>
             </div>
 
-            <div className="px-6 py-4 bg-[#FAF8F4] border-t border-[#EAE4D9] flex items-center justify-end gap-2.5 shrink-0">
+            <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-200/80 flex items-center justify-end gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setEditingEvent(null)}
-                className="px-5 py-2.5 rounded-xl border border-[#DED6C6] bg-white hover:bg-[#F3EFE7] text-xs font-semibold cursor-pointer text-[#5C6470]"
+                className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold cursor-pointer text-slate-600"
               >
                 Hủy bỏ
               </button>
               <button
                 type="submit"
                 disabled={submittingEditEvent}
-                className="px-6 py-2.5 rounded-xl bg-[#16243D] hover:bg-[#1E3254] text-[#FAF8F4] font-bold text-xs cursor-pointer shadow-[0_6px_16px_-6px_rgba(22,36,61,0.45)] disabled:opacity-50"
+                className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer shadow-sm shadow-blue-600/20 disabled:opacity-50"
               >
                 {submittingEditEvent ? 'Đang lưu...' : 'Lưu Thay Đổi'}
               </button>
@@ -2521,22 +2526,22 @@ export default function BookingManagement() {
         </div>
       )}
 
-      {/* MODAL 3: XEM DANH SÁCH THÍ SINH & NHẬP ĐIỂM THI (ACADEMIC EDITORIAL) */}
+      {/* MODAL 3: XEM DANH SÁCH THÍ SINH & NHẬP ĐIỂM THI (MODERN IELTS STUDIO) */}
       {selectedShiftForStudents && (
-        <div className="editorial-scope fixed inset-0 z-50 bg-[#16243D]/55 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-3xl rounded-3xl shadow-2xl border border-[#E5DFD3] flex flex-col max-h-[90vh] overflow-hidden animate-scaleUp">
-            <div className="px-6 py-4 bg-[#FAF8F4] border-b border-[#EAE4D9] flex items-center justify-between gap-3 shrink-0">
+        <div className="studio-scope fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-3xl rounded-3xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden animate-scaleUp">
+            <div className="px-6 py-4 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-9 h-9 rounded-xl bg-[#16243D] text-[#FAF8F4] flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-xl bg-blue-600 bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
                   <UsersIcon className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="font-editorial text-lg font-bold text-[#16243D] truncate">
+                  <h3 className="text-lg font-extrabold text-slate-900 truncate">
                     Thí sinh: {selectedShiftForStudents.shiftName}
                   </h3>
-                  <p className="text-[11px] text-[#646B78] font-tabular">
+                  <p className="text-[11px] text-slate-500 font-tabular">
                     {selectedShiftForStudents.startTime} – {selectedShiftForStudents.endTime} · Sĩ số{' '}
-                    <strong className="text-[#16243D]">
+                    <strong className="text-slate-900">
                       {shiftStudents.length}/{selectedShiftForStudents.maxCapacity}
                     </strong>
                   </p>
@@ -2545,8 +2550,9 @@ export default function BookingManagement() {
               <div className="flex items-center gap-2 shrink-0">
                 {shiftStudents.length > 0 && (
                   <button
+                    type="button"
                     onClick={() => handleResetAllInShift(selectedShiftForStudents.id, selectedShiftForStudents.shiftName)}
-                    className="px-3 py-1.5 bg-[#FBECEE] hover:bg-[#F5D6DB] text-[#A62C3B] border border-[#EBC3C9] font-bold rounded-xl text-[11px] transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                    className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl text-[11px] transition-colors cursor-pointer inline-flex items-center gap-1.5"
                     title="Reset lượt thi cho toàn bộ thí sinh trong ca này để làm lại"
                   >
                     <RotateCcwIcon className="w-3.5 h-3.5" />
@@ -2554,8 +2560,9 @@ export default function BookingManagement() {
                   </button>
                 )}
                 <button
+                  type="button"
                   onClick={() => setSelectedShiftForStudents(null)}
-                  className="w-8 h-8 rounded-full bg-[#EFEAE0] hover:bg-[#E2DBCD] text-[#5C6470] hover:text-[#16243D] flex items-center justify-center cursor-pointer transition-colors"
+                  className="w-8 h-8 rounded-full bg-slate-200/80 hover:bg-slate-300/80 text-slate-600 hover:text-slate-900 flex items-center justify-center cursor-pointer transition-colors"
                   aria-label="Đóng"
                 >
                   <CloseIcon className="w-4 h-4" />
@@ -2565,18 +2572,18 @@ export default function BookingManagement() {
 
             <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
               {loadingShiftStudents ? (
-                <div className="py-12 text-center text-xs font-semibold text-[#646B78] inline-flex items-center justify-center gap-2 w-full">
-                  <span className="w-4 h-4 rounded-full border-2 border-[#16243D] border-t-transparent animate-spin" />
+                <div className="py-12 text-center text-xs font-semibold text-slate-500 inline-flex items-center justify-center gap-2 w-full">
+                  <span className="w-4 h-4 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
                   Đang tải danh sách thí sinh...
                 </div>
               ) : shiftStudents.length === 0 ? (
-                <div className="py-12 text-center text-xs font-semibold text-[#7A818E]">
+                <div className="py-12 text-center text-xs font-semibold text-slate-400">
                   Chưa có thí sinh nào đăng ký ca này.
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-2xl border border-[#EAE4D9]">
+                <div className="overflow-x-auto rounded-2xl border border-slate-200/80">
                   <table className="w-full text-left text-xs border-collapse">
-                    <thead className="bg-[#F6F3EC] uppercase text-[10px] font-bold tracking-wider text-[#646B78] border-b border-[#EAE4D9]">
+                    <thead className="bg-slate-50/80 uppercase text-[10px] font-bold tracking-wider text-slate-500 border-b border-slate-200/80">
                       <tr>
                         <th className="p-3">Thí sinh</th>
                         <th className="p-3">SĐT</th>
@@ -2585,36 +2592,37 @@ export default function BookingManagement() {
                         <th className="p-3 text-right">Thao tác</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#F0EBE1]">
+                    <tbody className="divide-y divide-slate-100">
                       {shiftStudents.map((st) => (
-                        <tr key={st.id} className="hover:bg-[#FAF8F4] transition-colors">
-                          <td className="p-3 font-bold text-[#16243D]">{st.fullName}</td>
-                          <td className="p-3 font-tabular text-[#646B78]">{st.phone || '—'}</td>
+                        <tr key={st.id} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="p-3 font-bold text-slate-900">{st.fullName}</td>
+                          <td className="p-3 font-tabular text-slate-500">{st.phone || '—'}</td>
                           <td className="p-3">
                             <span
                               className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
                                 st.status === 'ATTENDED' || st.status === 'SUBMITTED'
-                                  ? 'bg-[#E9F4F0] text-[#146C53] border-[#BBDAD0]'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                   : st.status === 'IN_PROGRESS'
-                                  ? 'bg-[#FCF2E6] text-[#9A530E] border-[#ECCBA2]'
+                                  ? 'bg-amber-50 text-amber-700 border-amber-200'
                                   : st.status === 'CANCELLED'
-                                  ? 'bg-[#FBECEE] text-[#A62C3B] border-[#EBC3C9]'
-                                  : 'bg-[#F3EFE7] text-[#5C6470] border-[#DED6C6]'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200'
                               }`}
                             >
                               {st.status}
                             </span>
                           </td>
-                          <td className="p-3 text-center font-editorial font-tabular font-bold text-[#16243D]">
+                          <td className="p-3 text-center font-tabular font-extrabold text-slate-900">
                             {st.overallScore !== null && st.overallScore !== undefined ? st.overallScore.toFixed(1) : '—'}
                           </td>
                           <td className="p-3 text-right">
                             <div className="inline-flex items-center justify-end gap-1.5">
                               {st.status !== 'CANCELLED' && (
                                 <button
+                                  type="button"
                                   disabled={resettingRegId === st.id}
                                   onClick={() => handleResetStudentRegistration(st.id, st.fullName)}
-                                  className="px-2.5 py-1 bg-[#FCF2E6] hover:bg-[#F7E5CD] text-[#9A530E] border border-[#ECCBA2] font-semibold rounded-lg cursor-pointer text-[11px] disabled:opacity-50 inline-flex items-center gap-1"
+                                  className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-semibold rounded-lg cursor-pointer text-[11px] disabled:opacity-50 inline-flex items-center gap-1"
                                   title="Cho phép thí sinh làm lại từ đầu"
                                 >
                                   <RotateCcwIcon className="w-3 h-3" />
@@ -2622,8 +2630,9 @@ export default function BookingManagement() {
                                 </button>
                               )}
                               <button
+                                type="button"
                                 onClick={() => handleOpenScoreStudent(st)}
-                                className="px-2.5 py-1 bg-[#16243D] hover:bg-[#1E3254] text-[#FAF8F4] font-semibold rounded-lg cursor-pointer text-[11px]"
+                                className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg cursor-pointer text-[11px] shadow-xs"
                               >
                                 Chấm điểm
                               </button>
@@ -2640,26 +2649,26 @@ export default function BookingManagement() {
         </div>
       )}
 
-      {/* MODAL 4: CHẤM ĐIỂM 4 KỸ NĂNG CHO THÍ SINH (ACADEMIC EDITORIAL) */}
+      {/* MODAL 4: CHẤM ĐIỂM 4 KỸ NĂNG CHO THÍ SINH (MODERN IELTS STUDIO) */}
       {scoringReg && (
-        <div className="editorial-scope fixed inset-0 z-60 bg-[#16243D]/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-[#E5DFD3] overflow-hidden animate-scaleUp">
-            <div className="px-6 py-4 bg-[#FAF8F4] border-b border-[#EAE4D9] flex items-center justify-between">
+        <div className="studio-scope fixed inset-0 z-60 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-scaleUp">
+            <div className="px-6 py-4 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-8 h-8 rounded-xl bg-[#16243D] text-[#E3B86A] flex items-center justify-center shrink-0">
+                <span className="w-8 h-8 rounded-xl bg-blue-600 bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
                   <TrophyIcon className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="font-editorial text-base font-bold text-[#16243D] truncate">
+                  <h3 className="text-base font-extrabold text-slate-900 truncate">
                     Chấm Điểm Thí Sinh
                   </h3>
-                  <p className="text-[11px] text-[#646B78] truncate">{scoringReg.fullName}</p>
+                  <p className="text-[11px] text-slate-500 truncate">{scoringReg.fullName}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setScoringReg(null)}
-                className="w-8 h-8 rounded-full bg-[#EFEAE0] hover:bg-[#E2DBCD] text-[#5C6470] flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded-full bg-slate-200/80 hover:bg-slate-300/80 text-slate-600 flex items-center justify-center cursor-pointer"
                 aria-label="Đóng"
               >
                 <CloseIcon className="w-4 h-4" />
@@ -2669,7 +2678,7 @@ export default function BookingManagement() {
             <div className="p-6 space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-[#146C53] block mb-1">Listening</label>
+                  <label className="font-bold text-emerald-700 block mb-1">Listening</label>
                   <input
                     type="number"
                     step="0.5"
@@ -2678,11 +2687,11 @@ export default function BookingManagement() {
                     value={scoreL}
                     onChange={(e) => setScoreL(e.target.value)}
                     placeholder="0.0 - 9.0"
-                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#146C53] rounded-xl p-2.5 outline-none font-tabular font-bold text-[#16243D]"
+                    className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 rounded-xl p-2.5 outline-none font-tabular font-bold text-slate-900 transition-all"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-[#1E4D8C] block mb-1">Reading</label>
+                  <label className="font-bold text-blue-700 block mb-1">Reading</label>
                   <input
                     type="number"
                     step="0.5"
@@ -2691,11 +2700,11 @@ export default function BookingManagement() {
                     value={scoreR}
                     onChange={(e) => setScoreR(e.target.value)}
                     placeholder="0.0 - 9.0"
-                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#1E4D8C] rounded-xl p-2.5 outline-none font-tabular font-bold text-[#16243D]"
+                    className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 rounded-xl p-2.5 outline-none font-tabular font-bold text-slate-900 transition-all"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-[#5C6470] block mb-1">Writing</label>
+                  <label className="font-bold text-slate-600 block mb-1">Writing</label>
                   <input
                     type="number"
                     step="0.5"
@@ -2704,11 +2713,11 @@ export default function BookingManagement() {
                     value={scoreW}
                     onChange={(e) => setScoreW(e.target.value)}
                     placeholder="0.0 - 9.0"
-                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 outline-none font-tabular font-bold text-[#16243D]"
+                    className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 rounded-xl p-2.5 outline-none font-tabular font-bold text-slate-900 transition-all"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-[#5C6470] block mb-1">Speaking</label>
+                  <label className="font-bold text-slate-600 block mb-1">Speaking</label>
                   <input
                     type="number"
                     step="0.5"
@@ -2717,13 +2726,13 @@ export default function BookingManagement() {
                     value={scoreS}
                     onChange={(e) => setScoreS(e.target.value)}
                     placeholder="0.0 - 9.0"
-                    className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 outline-none font-tabular font-bold text-[#16243D]"
+                    className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 rounded-xl p-2.5 outline-none font-tabular font-bold text-slate-900 transition-all"
                   />
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-[#16243D] text-[#FAF8F4] space-y-1.5">
-                <label className="font-bold text-[#E3B86A] text-[11px] uppercase tracking-wider block">
+              <div className="p-3.5 rounded-2xl bg-blue-600 bg-gradient-to-r from-blue-600 to-indigo-600 text-white space-y-1.5 shadow-md shadow-blue-600/20">
+                <label className="font-bold text-blue-100 text-[11px] uppercase tracking-wider block">
                   Overall Band Score *
                 </label>
                 <input
@@ -2734,34 +2743,34 @@ export default function BookingManagement() {
                   value={scoreOverall}
                   onChange={(e) => setScoreOverall(e.target.value)}
                   placeholder="Ví dụ: 7.0"
-                  className="w-full bg-white/10 focus:bg-white/15 border border-white/25 rounded-xl px-3 py-2 font-editorial font-tabular font-bold text-white placeholder:text-white/40 outline-none text-lg"
+                  className="w-full bg-white/15 focus:bg-white/20 border border-white/30 rounded-xl px-3 py-2 font-tabular font-extrabold text-white placeholder:text-white/50 outline-none text-lg"
                 />
               </div>
 
               <div>
-                <label className="font-bold text-[#16243D] block mb-1">Lời nhận xét / Phản hồi</label>
+                <label className="font-bold text-slate-800 block mb-1">Lời nhận xét / Phản hồi</label>
                 <textarea
                   value={scoreFeedback}
                   onChange={(e) => setScoreFeedback(e.target.value)}
                   rows={2}
                   placeholder="Ghi chú điểm mạnh & hướng cải thiện cho thí sinh..."
-                  className="w-full bg-[#FAF8F4] focus:bg-white border border-[#DED6C6] focus:border-[#16243D] rounded-xl p-2.5 outline-none text-[#16243D]"
+                  className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 rounded-xl p-2.5 outline-none text-slate-900 transition-all"
                 />
               </div>
             </div>
 
-            <div className="px-6 py-4 bg-[#FAF8F4] border-t border-[#EAE4D9] flex items-center justify-end gap-2.5">
+            <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-200/80 flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setScoringReg(null)}
-                className="px-4 py-2 rounded-xl border border-[#DED6C6] bg-white hover:bg-[#F3EFE7] text-xs font-semibold text-[#5C6470] cursor-pointer"
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-600 cursor-pointer"
               >
                 Hủy
               </button>
               <button
                 type="button"
                 onClick={handleSaveStudentScore}
-                className="px-5 py-2 rounded-xl bg-[#16243D] hover:bg-[#1E3254] text-[#FAF8F4] text-xs font-bold cursor-pointer shadow-sm"
+                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer shadow-sm shadow-blue-600/20"
               >
                 Lưu Điểm
               </button>

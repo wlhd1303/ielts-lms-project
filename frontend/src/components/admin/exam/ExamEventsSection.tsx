@@ -72,47 +72,47 @@ function parseDateStamp(isoDate?: string) {
 }
 
 function getAccentBarColor(ev: TestEvent): string {
-  if (!ev.isPublished) return '#B46212'; // Burnished Amber — Draft
-  if (ev.status === 'CLOSED' || ev.status === 'COMPLETED') return '#64748B';
-  if (ev.examFormat !== 'ONLINE') return '#475569';
-  if (ev.skillType === 'LISTENING') return '#146C53'; // Forest Emerald
-  if (ev.skillType === 'BOTH') return '#16243D'; // Oxford Navy
-  return '#1E4D8C'; // Academic Royal Blue — Reading
+  if (!ev.isPublished) return '#F59E0B'; // amber-500 — Draft
+  if (ev.status === 'CLOSED' || ev.status === 'COMPLETED') return '#94A3B8'; // slate-400
+  if (ev.examFormat !== 'ONLINE') return '#94A3B8'; // slate-400 — Offline
+  if (ev.skillType === 'LISTENING') return '#10B981'; // emerald-500
+  if (ev.skillType === 'BOTH') return '#4F46E5'; // indigo-600
+  return '#2563EB'; // blue-600 — Reading
 }
 
 function getSkillBadge(ev: TestEvent) {
   if (ev.examFormat !== 'ONLINE') {
     return {
       label: 'Offline',
-      className: 'bg-[#F3EFE7] text-[#4B4438] border-[#DED6C6]',
+      className: 'bg-slate-100 text-slate-700 border-slate-200',
       Icon: BuildingIcon,
     };
   }
   if (ev.skillType === 'LISTENING') {
     return {
       label: 'Online · Listening',
-      className: 'bg-[#E9F4F0] text-[#146C53] border-[#BBDAD0]',
+      className: 'bg-emerald-50 text-emerald-700 border-emerald-200',
       Icon: HeadphonesIcon,
     };
   }
   if (ev.skillType === 'BOTH') {
     return {
       label: 'Online · 2 Kỹ năng',
-      className: 'bg-[#EDF0F6] text-[#16243D] border-[#C8D0DF]',
+      className: 'bg-indigo-50 text-indigo-700 border-indigo-200',
       Icon: LayersIcon,
     };
   }
   return {
     label: 'Online · Reading',
-    className: 'bg-[#ECF2FA] text-[#1E4D8C] border-[#C3D4EC]',
+    className: 'bg-blue-50 text-blue-700 border-blue-200',
     Icon: BookOpenIcon,
   };
 }
 
 function getCapacityBarColor(ratio: number) {
-  if (ratio >= 0.9) return 'bg-[#A62C3B]';
-  if (ratio >= 0.65) return 'bg-[#B46212]';
-  return 'bg-[#146C53]';
+  if (ratio >= 0.9) return 'bg-rose-500';
+  if (ratio >= 0.65) return 'bg-amber-500';
+  return 'bg-emerald-500';
 }
 
 export default function ExamEventsSection({
@@ -151,7 +151,7 @@ export default function ExamEventsSection({
         totalShifts += ev.shifts.length;
         ev.shifts.forEach((sh) => {
           totalRegistered += sh.currentRegistered || 0;
-          totalCapacity += sh.maxCapacity || 0;
+          totalCapacity += sh.maxCapacity ?? 0;
         });
       }
     });
@@ -196,19 +196,19 @@ export default function ExamEventsSection({
   };
 
   return (
-    <div className="editorial-scope space-y-5 animate-editorial-in">
+    <div className="studio-scope space-y-5 animate-studio-in">
       {/* MASTHEAD & KPI STRIP */}
-      <div className="editorial-paper rounded-3xl border p-5 md:p-6 space-y-5 shadow-[0_1px_2px_rgba(22,36,61,0.03)]">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[#E5DFD3]">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#B46212]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#B46212]" />
-              <span>Examination Desk · IELTS Mock Test</span>
-            </div>
-            <h3 className="font-editorial text-2xl md:text-[26px] font-bold text-[#16243D] tracking-tight leading-tight">
+      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 md:p-6 space-y-5">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-slate-200/80">
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200/80">
+              <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+              <span>Quản lý kỳ thi thử</span>
+            </span>
+            <h3 className="text-2xl font-extrabold text-slate-900 tracking-tight leading-tight">
               Điều hành Kỳ Thi Thử IELTS
             </h3>
-            <p className="text-xs text-[#5C6470] max-w-2xl leading-relaxed">
+            <p className="text-xs text-slate-500 max-w-2xl leading-relaxed">
               Quản lý lịch thi, trạng thái công khai, mức độ sẵn sàng của đề thi và tỷ lệ lấp đầy từng ca thi trong một bảng điều phối thống nhất.
             </p>
           </div>
@@ -216,32 +216,32 @@ export default function ExamEventsSection({
           <button
             type="button"
             onClick={onCreateNew}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#16243D] hover:bg-[#1E3254] text-[#FAF8F4] rounded-xl text-xs font-bold tracking-wide shadow-[0_6px_16px_-6px_rgba(22,36,61,0.45)] transition-all active:scale-[0.98] cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-600/20 transition-all active:scale-[0.98] cursor-pointer shrink-0"
           >
             <PlusIcon className="w-4 h-4" />
             <span>Tạo kỳ thi mới</span>
           </button>
         </div>
 
-        {/* 4 Editorial KPI Cards */}
+        {/* 4 Studio KPI Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <button
             type="button"
             onClick={() => onChangePublishFilter('ALL')}
-            className={`editorial-card rounded-2xl p-4 text-left transition-all cursor-pointer ${
-              eventPublishFilter === 'ALL' ? 'ring-2 ring-[#16243D]/15 border-[#16243D]/40' : 'hover:border-[#D2C9B8]'
+            className={`studio-card rounded-2xl p-4 text-left transition-all cursor-pointer ${
+              eventPublishFilter === 'ALL' ? 'ring-2 ring-blue-500/25 border-blue-400' : 'hover:border-blue-200'
             }`}
           >
-            <div className="flex items-center justify-between text-[11px] font-semibold text-[#646B78]">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
               <span>Tổng số đợt thi</span>
-              <span className="p-1.5 rounded-lg bg-[#F3EFE7] text-[#16243D]">
+              <span className="p-1.5 rounded-lg bg-blue-50 text-blue-600">
                 <CalendarIcon className="w-3.5 h-3.5" />
               </span>
             </div>
-            <div className="font-editorial font-tabular text-3xl font-bold text-[#16243D] mt-2 leading-none">
+            <div className="font-tabular text-3xl font-extrabold text-slate-900 mt-2 leading-none">
               {summary.total}
             </div>
-            <div className="text-[11px] text-[#7A818E] mt-2 font-medium">
+            <div className="text-[11px] text-slate-500 mt-2 font-medium">
               {summary.totalShifts} ca thi đang cấu hình
             </div>
           </button>
@@ -249,23 +249,23 @@ export default function ExamEventsSection({
           <button
             type="button"
             onClick={() => onChangePublishFilter('PUBLISHED')}
-            className={`editorial-card rounded-2xl p-4 text-left transition-all cursor-pointer ${
-              eventPublishFilter === 'PUBLISHED' ? 'ring-2 ring-[#146C53]/20 border-[#146C53]/50' : 'hover:border-[#D2C9B8]'
+            className={`studio-card rounded-2xl p-4 text-left transition-all cursor-pointer ${
+              eventPublishFilter === 'PUBLISHED' ? 'ring-2 ring-emerald-500/25 border-emerald-400' : 'hover:border-emerald-200'
             }`}
           >
-            <div className="flex items-center justify-between text-[11px] font-semibold text-[#146C53]">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-700">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-[#146C53]" />
+                <span className="w-2 h-2 rounded-full bg-emerald-500" />
                 Đang công khai
               </span>
-              <span className="p-1.5 rounded-lg bg-[#E9F4F0] text-[#146C53]">
+              <span className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600">
                 <EyeIcon className="w-3.5 h-3.5" />
               </span>
             </div>
-            <div className="font-editorial font-tabular text-3xl font-bold text-[#146C53] mt-2 leading-none">
+            <div className="font-tabular text-3xl font-extrabold text-emerald-600 mt-2 leading-none">
               {summary.published}
             </div>
-            <div className="text-[11px] text-[#5C6470] mt-2 font-medium">
+            <div className="text-[11px] text-slate-500 mt-2 font-medium">
               Mở đăng ký & phòng thi
             </div>
           </button>
@@ -273,52 +273,50 @@ export default function ExamEventsSection({
           <button
             type="button"
             onClick={() => onChangePublishFilter('DRAFT')}
-            className={`editorial-card rounded-2xl p-4 text-left transition-all cursor-pointer ${
-              eventPublishFilter === 'DRAFT' ? 'ring-2 ring-[#B46212]/20 border-[#B46212]/50' : 'hover:border-[#D2C9B8]'
+            className={`studio-card rounded-2xl p-4 text-left transition-all cursor-pointer ${
+              eventPublishFilter === 'DRAFT' ? 'ring-2 ring-amber-500/25 border-amber-400' : 'hover:border-amber-200'
             }`}
           >
-            <div className="flex items-center justify-between text-[11px] font-semibold text-[#9A530E]">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-amber-700">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-[#B46212]" />
+                <span className="w-2 h-2 rounded-full bg-amber-500" />
                 Bản nháp / Tạm ẩn
               </span>
-              <span className="p-1.5 rounded-lg bg-[#FCF2E6] text-[#B46212]">
+              <span className="p-1.5 rounded-lg bg-amber-50 text-amber-600">
                 <EyeOffIcon className="w-3.5 h-3.5" />
               </span>
             </div>
-            <div className="font-editorial font-tabular text-3xl font-bold text-[#B46212] mt-2 leading-none">
+            <div className="font-tabular text-3xl font-extrabold text-amber-600 mt-2 leading-none">
               {summary.draft}
             </div>
-            <div className="text-[11px] text-[#5C6470] mt-2 font-medium">
+            <div className="text-[11px] text-slate-500 mt-2 font-medium">
               Chỉ hiển thị cho quản trị viên
             </div>
           </button>
 
-          <div className="editorial-card rounded-2xl p-4 text-left">
-            <div className="flex items-center justify-between text-[11px] font-semibold text-[#646B78]">
+          <div className="studio-card rounded-2xl p-4 text-left">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-indigo-700">
               <span>Tổng thí sinh đăng ký</span>
-              <span className="p-1.5 rounded-lg bg-[#ECF2FA] text-[#1E4D8C]">
+              <span className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600">
                 <UsersIcon className="w-3.5 h-3.5" />
               </span>
             </div>
             <div className="flex items-baseline gap-1.5 mt-2">
-              <span className="font-editorial font-tabular text-3xl font-bold text-[#16243D] leading-none">
+              <span className="font-tabular text-3xl font-extrabold text-slate-900 leading-none">
                 {summary.totalRegistered}
               </span>
-              <span className="font-tabular text-xs font-semibold text-[#8A909B]">
+              <span className="font-tabular text-xs font-semibold text-slate-400">
                 / {summary.totalCapacity} chỗ
               </span>
             </div>
             <div className="mt-2.5 flex items-center gap-2">
-              <div className="flex-1 h-1.5 rounded-full bg-[#EFEAE0] overflow-hidden">
+              <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
                 <div
-                  className={`h-full rounded-full transition-all duration-500 ${getCapacityBarColor(
-                    summary.totalCapacity > 0 ? summary.totalRegistered / summary.totalCapacity : 0
-                  )}`}
+                  className="h-full rounded-full transition-all duration-500 bg-indigo-600"
                   style={{ width: `${summary.occupancyPct}%` }}
                 />
               </div>
-              <span className="font-tabular text-[10px] font-bold text-[#5C6470]">
+              <span className="font-tabular text-[10px] font-bold text-indigo-600">
                 {summary.occupancyPct}%
               </span>
             </div>
@@ -327,16 +325,16 @@ export default function ExamEventsSection({
       </div>
 
       {/* UNIFIED FILTER & SEARCH BAR */}
-      <div className="editorial-card rounded-2xl p-3.5 md:p-4 space-y-3">
+      <div className="studio-card rounded-2xl p-3.5 md:p-4 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Status segmented control */}
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F3EFE7] border border-[#E5DFD3] overflow-x-auto max-w-full">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70 overflow-x-auto max-w-full">
             {(
               [
-                { key: 'ALL', label: 'Tất cả', count: summary.total, dot: 'bg-[#16243D]' },
-                { key: 'PUBLISHED', label: 'Công khai', count: summary.published, dot: 'bg-[#146C53]' },
-                { key: 'DRAFT', label: 'Bản nháp', count: summary.draft, dot: 'bg-[#B46212]' },
-                { key: 'CLOSED', label: 'Đã kết thúc', count: summary.closed, dot: 'bg-[#64748B]' },
+                { key: 'ALL', label: 'Tất cả', count: summary.total, dot: 'bg-blue-600' },
+                { key: 'PUBLISHED', label: 'Công khai', count: summary.published, dot: 'bg-emerald-500' },
+                { key: 'DRAFT', label: 'Bản nháp', count: summary.draft, dot: 'bg-amber-500' },
+                { key: 'CLOSED', label: 'Đã kết thúc', count: summary.closed, dot: 'bg-slate-400' },
               ] as const
             ).map((tab) => {
               const active = eventPublishFilter === tab.key;
@@ -347,15 +345,15 @@ export default function ExamEventsSection({
                   onClick={() => onChangePublishFilter(tab.key)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
                     active
-                      ? 'bg-[#FFFFFF] text-[#16243D] shadow-[0_1px_3px_rgba(22,36,61,0.1)] border border-[#E5DFD3]'
-                      : 'text-[#5C6470] hover:text-[#16243D] border border-transparent'
+                      ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                      : 'text-slate-600 hover:text-slate-900 border border-transparent'
                   }`}
                 >
                   <span className={`w-1.5 h-1.5 rounded-full ${tab.dot}`} />
                   <span>{tab.label}</span>
                   <span
                     className={`font-tabular text-[10px] px-1.5 py-0.5 rounded-md font-bold ${
-                      active ? 'bg-[#F3EFE7] text-[#16243D]' : 'text-[#8A909B]'
+                      active ? 'bg-slate-100 text-slate-800' : 'text-slate-400'
                     }`}
                   >
                     {tab.count}
@@ -367,19 +365,19 @@ export default function ExamEventsSection({
 
           {/* Search input */}
           <div className="relative w-full lg:w-72">
-            <SearchIcon className="w-3.5 h-3.5 text-[#8A909B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <SearchIcon className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm tên kỳ thi, địa điểm..."
-              className="w-full pl-9 pr-8 py-2 bg-[#FAF8F4] border border-[#E5DFD3] focus:border-[#16243D] focus:bg-white rounded-xl text-xs font-medium text-[#16243D] placeholder:text-[#9AA0AC] outline-none transition-colors"
+              className="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 focus:bg-white rounded-xl text-xs font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A909B] hover:text-[#16243D] text-xs font-bold cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs font-bold cursor-pointer"
                 aria-label="Xóa tìm kiếm"
               >
                 ×
@@ -389,9 +387,9 @@ export default function ExamEventsSection({
         </div>
 
         {/* Secondary skill & format chips */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#EFEAE0]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#8A909B] mr-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">
               Kỹ năng:
             </span>
             {(
@@ -408,17 +406,17 @@ export default function ExamEventsSection({
                 onClick={() => setSkillFilter(sk.key)}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border ${
                   skillFilter === sk.key
-                    ? 'bg-[#16243D] text-[#FAF8F4] border-[#16243D]'
-                    : 'bg-[#FAF8F4] text-[#5C6470] border-[#E5DFD3] hover:border-[#C7BDA9]'
+                    ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-200 hover:text-blue-700'
                 }`}
               >
                 {sk.label}
               </button>
             ))}
 
-            <span className="w-px h-4 bg-[#E5DFD3] mx-1.5 hidden sm:inline-block" />
+            <span className="w-px h-4 bg-slate-200 mx-1.5 hidden sm:inline-block" />
 
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#8A909B] mr-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">
               Hình thức:
             </span>
             {(
@@ -434,8 +432,8 @@ export default function ExamEventsSection({
                 onClick={() => setFormatFilter(fmt.key)}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border ${
                   formatFilter === fmt.key
-                    ? 'bg-[#16243D] text-[#FAF8F4] border-[#16243D]'
-                    : 'bg-[#FAF8F4] text-[#5C6470] border-[#E5DFD3] hover:border-[#C7BDA9]'
+                    ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-200 hover:text-blue-700'
                 }`}
               >
                 {fmt.label}
@@ -447,7 +445,7 @@ export default function ExamEventsSection({
             <button
               type="button"
               onClick={resetAllFilters}
-              className="text-[11px] font-semibold text-[#A62C3B] hover:underline cursor-pointer"
+              className="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer"
             >
               Đặt lại bộ lọc
             </button>
@@ -457,14 +455,14 @@ export default function ExamEventsSection({
 
       {/* EVENTS GRID */}
       {filteredEvents.length === 0 ? (
-        <div className="editorial-paper rounded-3xl border border-dashed border-[#D6CEBE] p-12 text-center space-y-3">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#F3EFE7] border border-[#E5DFD3] flex items-center justify-center text-[#16243D]">
+        <div className="bg-white rounded-3xl border border-dashed border-slate-300 p-12 text-center space-y-3">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
             <CalendarIcon className="w-6 h-6" />
           </div>
-          <h4 className="font-editorial text-lg font-bold text-[#16243D]">
+          <h4 className="text-lg font-extrabold text-slate-900">
             Chưa có kỳ thi nào khớp bộ lọc
           </h4>
-          <p className="text-xs text-[#646B78] max-w-md mx-auto leading-relaxed">
+          <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
             Không tìm thấy đợt thi phù hợp với trạng thái, kỹ năng hoặc từ khóa bạn đang chọn. Hãy đặt lại bộ lọc hoặc tạo một kỳ thi mới.
           </p>
           <div className="pt-2 flex items-center justify-center gap-2.5 flex-wrap">
@@ -472,7 +470,7 @@ export default function ExamEventsSection({
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="px-4 py-2 bg-white hover:bg-[#F3EFE7] text-[#16243D] border border-[#D8D0C0] rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 Đặt lại bộ lọc
               </button>
@@ -480,7 +478,7 @@ export default function ExamEventsSection({
             <button
               type="button"
               onClick={onCreateNew}
-              className="px-4 py-2 bg-[#16243D] hover:bg-[#1E3254] text-[#FAF8F4] rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5"
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm shadow-blue-600/20 transition-colors cursor-pointer inline-flex items-center gap-1.5"
             >
               <PlusIcon className="w-3.5 h-3.5" />
               <span>Tạo kỳ thi mới</span>
@@ -497,7 +495,7 @@ export default function ExamEventsSection({
             const isOnline = ev.examFormat === 'ONLINE';
             const shifts = ev.shifts || [];
             const eventTotalReg = shifts.reduce((acc, s) => acc + (s.currentRegistered || 0), 0);
-            const eventTotalCap = shifts.reduce((acc, s) => acc + (s.maxCapacity || 0), 0);
+            const eventTotalCap = shifts.reduce((acc, s) => acc + (s.maxCapacity ?? 0), 0);
 
             const hasPdf = Boolean(ev.pdfUrl?.trim());
             const hasAudio = Boolean(ev.audioUrl?.trim());
@@ -507,7 +505,7 @@ export default function ExamEventsSection({
             return (
               <article
                 key={ev.id}
-                className="editorial-card editorial-card-hover rounded-3xl overflow-hidden flex flex-col justify-between relative"
+                className="studio-card studio-card-hover rounded-3xl overflow-hidden flex flex-col justify-between relative"
               >
                 {/* Thin semantic accent top bar */}
                 <div className="h-[3px] w-full" style={{ backgroundColor: accentColor }} />
@@ -515,8 +513,8 @@ export default function ExamEventsSection({
                 <div className="p-5 space-y-4 flex-1">
                   {/* Top: Calendar Stamp + Title + Badges */}
                   <div className="flex items-start gap-4">
-                    {/* Editorial Calendar Stamp */}
-                    <div className="w-[62px] shrink-0 rounded-2xl bg-[#FAF8F4] border border-[#E5DFD3] overflow-hidden text-center shadow-[0_1px_2px_rgba(22,36,61,0.04)]">
+                    {/* Two-tone Calendar Pill */}
+                    <div className="w-[62px] shrink-0 rounded-2xl bg-slate-50 border border-slate-200 overflow-hidden text-center shadow-2xs">
                       <div
                         className="text-[9px] font-bold uppercase tracking-[0.12em] text-white py-1"
                         style={{ backgroundColor: accentColor }}
@@ -524,10 +522,10 @@ export default function ExamEventsSection({
                         {stamp.month}
                       </div>
                       <div className="py-1.5">
-                        <div className="font-editorial font-tabular text-2xl font-bold text-[#16243D] leading-none">
+                        <div className="font-tabular text-2xl font-extrabold text-slate-900 leading-none">
                           {stamp.day}
                         </div>
-                        <div className="text-[10px] font-bold text-[#7A818E] mt-1 tracking-wide">
+                        <div className="text-[10px] font-bold text-slate-500 mt-1 tracking-wide">
                           {stamp.weekday}
                         </div>
                       </div>
@@ -539,13 +537,13 @@ export default function ExamEventsSection({
                         <span
                           className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
                             ev.isPublished
-                              ? 'bg-[#E9F4F0] text-[#146C53] border-[#BBDAD0]'
-                              : 'bg-[#FCF2E6] text-[#9A530E] border-[#ECCBA2]'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-amber-50 text-amber-700 border-amber-200'
                           }`}
                         >
                           <span
                             className={`w-1.5 h-1.5 rounded-full ${
-                              ev.isPublished ? 'bg-[#146C53]' : 'bg-[#B46212]'
+                              ev.isPublished ? 'bg-emerald-500' : 'bg-amber-500'
                             }`}
                           />
                           {ev.isPublished ? 'Công khai' : 'Bản nháp'}
@@ -562,8 +560,8 @@ export default function ExamEventsSection({
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                               ev.status === 'COMPLETED'
-                                ? 'bg-[#ECF2FA] text-[#1E4D8C] border-[#C3D4EC]'
-                                : 'bg-[#F3EFE7] text-[#5C6470] border-[#DED6C6]'
+                                ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                : 'bg-slate-100 text-slate-600 border-slate-200'
                             }`}
                           >
                             {ev.status === 'COMPLETED' ? 'Hoàn thành' : 'Đã khóa'}
@@ -571,28 +569,28 @@ export default function ExamEventsSection({
                         )}
 
                         {isOnline && typeof ev.durationMinutes === 'number' && ev.durationMinutes > 0 && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold font-tabular bg-[#FAF8F4] text-[#5C6470] border border-[#E5DFD3]">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold font-tabular bg-slate-50 text-slate-600 border border-slate-200">
                             <ClockIcon className="w-2.5 h-2.5" />
                             {ev.durationMinutes}p
                           </span>
                         )}
                       </div>
 
-                      <h4 className="font-editorial text-[17px] font-bold text-[#16243D] leading-snug line-clamp-2">
+                      <h4 className="text-[17px] font-extrabold text-slate-900 leading-snug line-clamp-2">
                         {ev.title}
                       </h4>
 
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#646B78] font-medium">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 font-medium">
                         <span className="inline-flex items-center gap-1 min-w-0">
                           {isOnline ? (
-                            <LaptopIcon className="w-3.5 h-3.5 text-[#8A909B] shrink-0" />
+                            <LaptopIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                           ) : (
-                            <MapPinIcon className="w-3.5 h-3.5 text-[#8A909B] shrink-0" />
+                            <MapPinIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                           )}
                           <span className="truncate">{ev.location || (isOnline ? 'Phòng thi trực tuyến' : 'Chưa cập nhật')}</span>
                         </span>
-                        <span className="inline-flex items-center gap-1 font-tabular text-[#5C6470]">
-                          <UsersIcon className="w-3.5 h-3.5 text-[#8A909B]" />
+                        <span className="inline-flex items-center gap-1 font-tabular text-slate-600">
+                          <UsersIcon className="w-3.5 h-3.5 text-slate-400" />
                           {eventTotalReg}/{eventTotalCap} thí sinh
                         </span>
                       </div>
@@ -605,8 +603,8 @@ export default function ExamEventsSection({
                       <span
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
                           hasPdf
-                            ? 'bg-[#E9F4F0]/70 text-[#146C53] border-[#CBE2DA]'
-                            : 'bg-[#FAF8F4] text-[#9AA0AC] border-[#EAE4D9]'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-slate-50 text-slate-400 border-slate-200'
                         }`}
                       >
                         <FileTextIcon className="w-2.5 h-2.5" />
@@ -617,8 +615,8 @@ export default function ExamEventsSection({
                         <span
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
                             hasAudio
-                              ? 'bg-[#E9F4F0]/70 text-[#146C53] border-[#CBE2DA]'
-                              : 'bg-[#FCF2E6] text-[#B46212] border-[#ECCBA2]'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-amber-50 text-amber-700 border-amber-200'
                           }`}
                         >
                           <AudioWaveIcon className="w-2.5 h-2.5" />
@@ -629,8 +627,8 @@ export default function ExamEventsSection({
                       <span
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
                           hasPassage
-                            ? 'bg-[#ECF2FA]/80 text-[#1E4D8C] border-[#C9D8EE]'
-                            : 'bg-[#FAF8F4] text-[#9AA0AC] border-[#EAE4D9]'
+                            ? 'bg-blue-50 text-blue-700 border-blue-200'
+                            : 'bg-slate-50 text-slate-400 border-slate-200'
                         }`}
                       >
                         <BookOpenIcon className="w-2.5 h-2.5" />
@@ -640,8 +638,8 @@ export default function ExamEventsSection({
                       <span
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
                           hasPublicLb
-                            ? 'bg-[#FCF5E6] text-[#9A530E] border-[#E8D2A4]'
-                            : 'bg-[#FAF8F4] text-[#8A909B] border-[#EAE4D9]'
+                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                            : 'bg-slate-50 text-slate-500 border-slate-200'
                         }`}
                       >
                         <TrophyIcon className="w-2.5 h-2.5" />
@@ -651,20 +649,20 @@ export default function ExamEventsSection({
                   )}
 
                   {/* Shifts Occupancy List */}
-                  <div className="space-y-2 pt-2 border-t border-[#F0EBE1]">
+                  <div className="space-y-2 pt-2 border-t border-slate-100">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8A909B]">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
                         Ca thi ({shifts.length})
                       </span>
                       {ev.registrationDeadline && (
-                        <span className="text-[10px] font-medium text-[#7A818E] font-tabular">
+                        <span className="text-[10px] font-medium text-slate-500 font-tabular">
                           Hạn ĐK: {ev.registrationDeadline.substring(0, 16).replace('T', ' ')}
                         </span>
                       )}
                     </div>
 
                     {shifts.length === 0 ? (
-                      <p className="text-xs text-[#9AA0AC] italic py-2">Chưa có ca thi nào được thiết lập.</p>
+                      <p className="text-xs text-slate-400 italic py-2">Chưa có ca thi nào được thiết lập.</p>
                     ) : (
                       <div className="space-y-1.5">
                         {shifts.map((sh) => {
@@ -675,25 +673,25 @@ export default function ExamEventsSection({
                           return (
                             <div
                               key={sh.id}
-                              className="group flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-[#FAF8F4] hover:bg-[#F3EFE7] border border-[#ECE6DA] transition-colors"
+                              className="group flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-50/80 hover:bg-blue-50/50 border border-slate-200/70 transition-colors"
                             >
                               <div className="min-w-0 flex-1 space-y-1">
                                 <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="text-xs font-bold text-[#16243D]">
+                                  <span className="text-xs font-bold text-slate-900">
                                     {sh.shiftName}
                                   </span>
-                                  <span className="font-tabular text-[10px] font-semibold text-[#646B78] px-1.5 py-0.5 rounded bg-white border border-[#E5DFD3]">
+                                  <span className="font-tabular text-[10px] font-semibold text-slate-600 px-1.5 py-0.5 rounded bg-white border border-slate-200">
                                     {sh.startTime} – {sh.endTime}
                                   </span>
                                 </div>
                                 <div className="flex items-center gap-2">
-                                  <div className="flex-1 max-w-[160px] h-1.5 rounded-full bg-[#E6E0D4] overflow-hidden">
+                                  <div className="flex-1 max-w-[160px] h-1.5 rounded-full bg-slate-200/80 overflow-hidden">
                                     <div
                                       className={`h-full rounded-full transition-all duration-300 ${getCapacityBarColor(ratio)}`}
                                       style={{ width: `${pct}%` }}
                                     />
                                   </div>
-                                  <span className="font-tabular text-[10px] font-bold text-[#5C6470]">
+                                  <span className="font-tabular text-[10px] font-bold text-slate-600">
                                     {reg}/{cap}
                                   </span>
                                 </div>
@@ -702,7 +700,7 @@ export default function ExamEventsSection({
                               <button
                                 type="button"
                                 onClick={() => onViewShiftStudents(sh)}
-                                className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#16243D] text-[#16243D] hover:text-white border border-[#DED6C6] hover:border-[#16243D] text-[11px] font-semibold transition-all cursor-pointer inline-flex items-center gap-1 shrink-0"
+                                className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-600 text-slate-700 hover:text-white border border-slate-200 hover:border-blue-600 text-[11px] font-semibold transition-all cursor-pointer inline-flex items-center gap-1 shrink-0"
                               >
                                 <UsersIcon className="w-3 h-3" />
                                 <span>Thí sinh</span>
@@ -716,7 +714,7 @@ export default function ExamEventsSection({
                 </div>
 
                 {/* Structured Footer Action Bar */}
-                <div className="px-5 py-3 bg-[#FAF8F4] border-t border-[#EAE4D9] flex items-center justify-between gap-2 flex-wrap">
+                <div className="px-5 py-3 bg-slate-50/70 border-t border-slate-200/70 flex items-center justify-between gap-2 flex-wrap">
                   {/* Primary left group */}
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {isOnline && (
@@ -724,7 +722,7 @@ export default function ExamEventsSection({
                         <button
                           type="button"
                           onClick={() => onOpenExamConfig(ev)}
-                          className="px-3 py-1.5 rounded-lg bg-[#16243D] hover:bg-[#223557] text-[#FAF8F4] text-[11px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                          className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shadow-xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
                           title="Soạn đề thi, bài đọc, audio & đáp án"
                         >
                           <FileEditIcon className="w-3.5 h-3.5" />
@@ -733,7 +731,7 @@ export default function ExamEventsSection({
                         <button
                           type="button"
                           onClick={() => onJumpToScoreboard(ev.id)}
-                          className="px-3 py-1.5 rounded-lg bg-white hover:bg-[#ECF2FA] text-[#1E4D8C] border border-[#C9D8EE] text-[11px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                          className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5"
                           title="Mở bảng điểm thi Online của đợt thi này"
                         >
                           <BarChartIcon className="w-3.5 h-3.5" />
@@ -742,7 +740,7 @@ export default function ExamEventsSection({
                         <button
                           type="button"
                           onClick={() => onOpenLeaderboard(ev)}
-                          className="px-2.5 py-1.5 rounded-lg bg-[#FCF5E6] hover:bg-[#F7E8CA] text-[#9A530E] border border-[#E8D2A4] text-[11px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1"
+                          className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[11px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1"
                           title="Xem & điều hành Bảng Xếp Hạng"
                         >
                           <TrophyIcon className="w-3.5 h-3.5" />
@@ -760,8 +758,8 @@ export default function ExamEventsSection({
                       disabled={togglingPublishEventId === ev.id}
                       className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer inline-flex items-center gap-1 disabled:opacity-50 ${
                         ev.isPublished
-                          ? 'bg-white hover:bg-[#FCF2E6] text-[#9A530E] border-[#E5DFD3] hover:border-[#ECCBA2]'
-                          : 'bg-[#E9F4F0] hover:bg-[#D5ECE4] text-[#146C53] border-[#BBDAD0]'
+                          ? 'bg-white hover:bg-amber-50 text-amber-700 border-slate-200 hover:border-amber-200'
+                          : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
                       }`}
                       title={ev.isPublished ? 'Tạm ẩn kỳ thi (chuyển sang Bản nháp)' : 'Công khai kỳ thi cho học viên'}
                     >
@@ -775,7 +773,7 @@ export default function ExamEventsSection({
                       type="button"
                       onClick={() => onDuplicate(ev)}
                       disabled={duplicatingEventId === ev.id}
-                      className="p-1.5 rounded-lg bg-white hover:bg-[#F3EFE7] text-[#5C6470] hover:text-[#16243D] border border-[#E5DFD3] transition-colors cursor-pointer disabled:opacity-50"
+                      className="p-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-500 hover:text-slate-900 border border-slate-200 transition-colors cursor-pointer disabled:opacity-50"
                       title="Nhân bản kỳ thi sang bản nháp mới"
                       aria-label="Nhân bản kỳ thi"
                     >
@@ -785,7 +783,7 @@ export default function ExamEventsSection({
                     <button
                       type="button"
                       onClick={() => onOpenEdit(ev)}
-                      className="p-1.5 rounded-lg bg-white hover:bg-[#ECF2FA] text-[#5C6470] hover:text-[#1E4D8C] border border-[#E5DFD3] hover:border-[#C3D4EC] transition-colors cursor-pointer"
+                      className="p-1.5 rounded-lg bg-white hover:bg-blue-50 text-slate-500 hover:text-blue-600 border border-slate-200 hover:border-blue-200 transition-colors cursor-pointer"
                       title="Chỉnh sửa thông tin & ca thi"
                       aria-label="Chỉnh sửa kỳ thi"
                     >
@@ -795,7 +793,7 @@ export default function ExamEventsSection({
                     <button
                       type="button"
                       onClick={() => onDelete(ev.id, ev.title)}
-                      className="p-1.5 rounded-lg bg-white hover:bg-[#FBECEE] text-[#7A818E] hover:text-[#A62C3B] border border-[#E5DFD3] hover:border-[#EBC3C9] transition-colors cursor-pointer"
+                      className="p-1.5 rounded-lg bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200 hover:border-rose-200 transition-colors cursor-pointer"
                       title="Xóa kỳ thi"
                       aria-label="Xóa kỳ thi"
                     >
