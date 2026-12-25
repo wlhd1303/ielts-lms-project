@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   bookingService,
   type AvailableSlot,
@@ -28,10 +28,18 @@ const SKILLS = [
 
 export default function BookingHub() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  // Tab: 'support' | 'events'
-  const [activeTab, setActiveTab] = useState<'support' | 'events'>('support');
+  // Tab: 'support' | 'events' derived directly from URL query ?tab=events|support
+  const activeTab: 'support' | 'events' =
+    searchParams.get('tab') === 'events' ? 'events' : 'support';
   const [isAdmin, setIsAdmin] = useState(false);
+
+  const handleTabChange = (tab: 'support' | 'events') => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('tab', tab);
+    setSearchParams(nextParams, { replace: true });
+  };
   const [currentUser, setCurrentUser] = useState<any>(null);
 
   const formatLocalDate = (d: Date): string => {
@@ -381,11 +389,11 @@ export default function BookingHub() {
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-0 sm:min-h-18 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex items-center gap-3 min-w-0">
             <button
-              onClick={() => navigate('/dashboard')}
+              onClick={() => navigate(isAdmin ? '/admin' : '/dashboard')}
               className="p-2 sm:p-2.5 rounded-xl border border-slate-200/80 text-slate-500 hover:text-blue-600 hover:bg-blue-50/50 hover:border-blue-200 transition-all cursor-pointer font-bold text-xs flex items-center gap-1.5 shrink-0"
             >
               <span>←</span>
-              <span className="hidden sm:inline">Dashboard</span>
+              <span className="hidden sm:inline">{isAdmin ? 'Admin Portal' : 'Dashboard'}</span>
             </button>
             <div className="min-w-0">
               <h1 className="text-base sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-1.5 truncate">
@@ -402,7 +410,7 @@ export default function BookingHub() {
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <div className="flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200/70 text-xs font-bold w-full sm:w-auto">
               <button
-                onClick={() => setActiveTab('support')}
+                onClick={() => handleTabChange('support')}
                 className={`flex-1 sm:flex-none px-3 sm:px-3.5 py-1.5 rounded-xl transition-all cursor-pointer text-center whitespace-nowrap ${
                   activeTab === 'support'
                     ? 'bg-white text-blue-600 shadow-sm font-black'
@@ -412,7 +420,7 @@ export default function BookingHub() {
                 🤝 Ca Hỗ Trợ 30p
               </button>
               <button
-                onClick={() => setActiveTab('events')}
+                onClick={() => handleTabChange('events')}
                 className={`flex-1 sm:flex-none px-3 sm:px-3.5 py-1.5 rounded-xl transition-all cursor-pointer text-center whitespace-nowrap ${
                   activeTab === 'events'
                     ? 'bg-white text-blue-600 shadow-sm font-black'

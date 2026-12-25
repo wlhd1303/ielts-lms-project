@@ -14,6 +14,8 @@ interface TextHighlightViewerProps {
   imageUrl?: string;
   storageKey?: string;
   onImageClick?: (url: string) => void;
+  variant?: 'legacy' | 'classic';
+  fontSizeClass?: string;
 }
 
 function loadSavedRanges(storageKey: string | undefined, maxLen: number): HighlightRange[] {
@@ -39,6 +41,8 @@ export default function TextHighlightViewer({
   imageUrl,
   storageKey,
   onImageClick,
+  variant = 'legacy',
+  fontSizeClass = 'text-sm md:text-base',
 }: TextHighlightViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const textContentRef = useRef<HTMLDivElement>(null);
@@ -313,10 +317,24 @@ export default function TextHighlightViewer({
     return nodes;
   }, [content, highlights, removeHighlightAt]);
 
+  const isClassic = variant === 'classic';
+
   return (
-    <div className="relative flex flex-col h-full min-h-0 bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-sm">
+    <div
+      className={
+        isClassic
+          ? 'relative flex flex-col h-full min-h-0 bg-white overflow-hidden'
+          : 'relative flex flex-col h-full min-h-0 bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-sm'
+      }
+    >
       {/* Header thanh công cụ đọc bài */}
-      <div className="px-4 md:px-5 py-2.5 md:py-3 bg-slate-50 border-b border-slate-100 flex items-center justify-between gap-2 flex-wrap shrink-0 sticky top-0 z-20">
+      <div
+        className={
+          isClassic
+            ? 'px-4 md:px-5 py-2 bg-slate-50/80 border-b border-slate-200/70 flex items-center justify-between gap-2 flex-wrap shrink-0 sticky top-0 z-20'
+            : 'px-4 md:px-5 py-2.5 md:py-3 bg-slate-50 border-b border-slate-100 flex items-center justify-between gap-2 flex-wrap shrink-0 sticky top-0 z-20'
+        }
+      >
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-base shrink-0">📖</span>
           <span className="text-xs font-black uppercase text-slate-800 tracking-wider line-clamp-1">{title}</span>
@@ -373,7 +391,11 @@ export default function TextHighlightViewer({
       <div
         ref={containerRef}
         onTouchEnd={handleTouchEnd}
-        className="relative flex-1 min-h-0 p-6 md:p-8 overflow-y-auto custom-scrollbar select-text text-slate-800 leading-relaxed text-sm md:text-base font-serif"
+        className={
+          isClassic
+            ? `relative flex-1 min-h-0 p-5 md:p-7 pb-20 overflow-y-auto custom-scrollbar select-text text-slate-800 leading-relaxed font-sans ${fontSizeClass}`
+            : `relative flex-1 min-h-0 p-6 md:p-8 overflow-y-auto custom-scrollbar select-text text-slate-800 leading-relaxed font-serif ${fontSizeClass}`
+        }
       >
         {/* Floating Toolbar khi bôi đen */}
         {toolbarPos && (
