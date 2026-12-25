@@ -37,6 +37,7 @@ public class User {
     private String status; // PENDING, ACTIVE
 
     // ⚡ Bổ sung trường ngày thi mục tiêu của học viên (Dùng cho tính năng Countdown)
+    @Convert(converter = com.ielts.lms.booking.converter.LocalDateStringConverter.class)
     @Column(name = "target_exam_date")
     private LocalDate targetExamDate;
 

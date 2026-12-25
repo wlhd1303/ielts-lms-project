@@ -29,6 +29,7 @@ public class TestEvent {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Convert(converter = com.ielts.lms.booking.converter.LocalDateStringConverter.class)
     @Column(name = "event_date", nullable = false)
     private LocalDate eventDate;
 
